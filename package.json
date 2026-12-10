@@ -27,7 +27,7 @@
     "pino": "^10.4.0"
   },
   "devDependencies": {
-    "@eslint/js": "^9.39.4",
+    "@eslint/js": "^10.0.1",
     "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^22.19.0",
     "@types/nodemailer": "^8.0.2",
