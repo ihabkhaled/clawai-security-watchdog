@@ -4,6 +4,8 @@
  */
 
 export const ADMIN_TOKEN_MIN_LENGTH = 32;
+/** A short HS256 secret can be guessed offline from any one token. */
+export const JWT_SECRET_MIN_LENGTH = 32;
 
 export interface TokenAuthConfig {
   mode: 'token';
@@ -43,10 +45,11 @@ function loadTokenAuth(): AdminAuthConfig {
 
 function loadJwtAuth(): AdminAuthConfig {
   const secret = read('WATCHDOG_JWT_SECRET');
-  if (secret.length === 0) {
+  if (secret.length < JWT_SECRET_MIN_LENGTH) {
+    const problem = secret.length === 0 ? 'is not set' : 'is too short';
     return {
       mode: 'unavailable',
-      reason: 'WATCHDOG_AUTH_MODE=jwt but WATCHDOG_JWT_SECRET is not set',
+      reason: `WATCHDOG_AUTH_MODE=jwt but WATCHDOG_JWT_SECRET ${problem}: set at least ${JWT_SECRET_MIN_LENGTH} characters`,
     };
   }
   return {

@@ -183,6 +183,10 @@ describe('traversal in a query', () => {
     '/en?next=..%2Fpricing&tab=2',
     '/en?q=..%2F.environment',
     '/en?q=..%2Fa&r=b',
+    // A developer searching for an import path.
+    '/en?q=..%2F..%2Futils%2Fhelpers',
+    '/en?search=../../docs',
+    '/en?query=..%2Fa%2F..%2Fb',
   ])('leaves %s alone', (path) => {
     expect(detect(path)).toBeNull();
   });
@@ -192,10 +196,12 @@ describe('traversal in a query', () => {
   });
 
   it.each([
-    '/en?q=..%2F..%2Fdocs',
-    '/en?q=../../docs',
-    '/en?q=..%2Fa%2F..%2Fb',
-    '/en?q=../a/../b',
+    '/en?f=..%2F..%2Fdocs',
+    '/en?f=../../docs',
+    '/en?f=..%2Fa%2F..%2Fb',
+    '/en?f=../a/../b',
+    '/en?q=../../../docs',
+    '/en?q=..%2F..%2Fetc%2Fhosts',
     '/en?f=..%2Fetc%2Fpasswd',
     '/en?f=..%2Fetc%2Fhosts',
     '/en?f=../.env',
@@ -389,6 +395,24 @@ const HOSTILE_UNITS: readonly string[] = [
   '\n ',
   '/phpunit/a/',
   '/.env',
+  'union( ',
+  'union/**/',
+  '/*!',
+  'or 1=1 ',
+  "' or '",
+  '?id=a',
+  'order by 1 ',
+  '<a on',
+  '<object data=',
+  'javascript:a',
+  'onfocus=',
+  '?file=/',
+  '?url=http://1',
+  '?q=../',
+  ';delete from a',
+  ';sleep 1',
+  '1;',
+  '\n ',
   '\\x',
 ];
 
@@ -397,6 +421,7 @@ describe('regular expressions on hostile input', () => {
     ...SIGNATURE_FAMILIES.flatMap((family) => [
       ...family.patterns,
       ...(family.pathPatterns ?? []),
+      ...(family.outsideSearchPatterns ?? []),
       ...(family.weakPatterns ?? []),
     ]),
     ...PROBE_FAMILY_RULES.map((rule) => rule.pattern),

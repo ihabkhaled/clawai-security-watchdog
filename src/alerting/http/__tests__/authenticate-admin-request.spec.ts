@@ -29,8 +29,10 @@ function statusOf(header: string | undefined): number {
   }
 }
 
+const inOneHour = (): number => Math.floor(Date.now() / 1000) + 3600;
+
 const sign = (claims: object, options: jwt.SignOptions = {}): string =>
-  `Bearer ${jwt.sign(claims, TEST_JWT_SECRET, { algorithm: 'HS256', ...options })}`;
+  `Bearer ${jwt.sign({ exp: inOneHour(), ...claims }, TEST_JWT_SECRET, { algorithm: 'HS256', ...options })}`;
 
 beforeEach(clearEnv);
 afterEach(clearEnv);
@@ -115,6 +117,10 @@ describe('jwt mode', () => {
     ['no signature', `Bearer ${jwt.sign({ sub: 'a', role: 'ADMIN' }, '', { algorithm: 'none' })}`],
     ['an expired token', sign({ sub: 'a', role: 'ADMIN', exp: 1 })],
     ['no subject', sign({ role: 'ADMIN' })],
+    [
+      'no expiry',
+      `Bearer ${jwt.sign({ sub: 'a', role: 'ADMIN' }, TEST_JWT_SECRET, { algorithm: 'HS256' })}`,
+    ],
     ['garbage', 'Bearer not-a-real-token'],
   ])('refuses %s with 401', (_label, header) => {
     expect(statusOf(header)).toBe(401);
@@ -135,5 +141,21 @@ describe('jwt mode', () => {
   it('answers 503 without a secret', () => {
     delete process.env['WATCHDOG_JWT_SECRET'];
     expect(statusOf(`Bearer ${signTestAccessToken({})}`)).toBe(503);
+  });
+
+  it('answers 503 when the secret is shorter than 32 characters, even for a token it signed', () => {
+    const error = vi.spyOn(logger, 'error').mockImplementation(vi.fn());
+    const short = 'k'.repeat(31);
+    process.env['WATCHDOG_JWT_SECRET'] = short;
+    const token = jwt.sign({ sub: 'a', role: 'ADMIN' }, short, { expiresIn: '1h' });
+    expect(statusOf(`Bearer ${token}`)).toBe(503);
+    error.mockRestore();
+  });
+
+  it('accepts a secret of exactly 32 characters', () => {
+    const secret = 'k'.repeat(32);
+    process.env['WATCHDOG_JWT_SECRET'] = secret;
+    const token = jwt.sign({ sub: 'a', role: 'ADMIN' }, secret, { expiresIn: '1h' });
+    expect(statusOf(`Bearer ${token}`)).toBe(200);
   });
 });

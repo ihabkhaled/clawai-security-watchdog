@@ -7,19 +7,19 @@ The admin API the dashboard uses. It is plain HTTP on port 4100 (`WATCHDOG_ALERT
 
 Every route under `/api/admin/watchdog/` needs `Authorization: Bearer <token>`.
 
-| `WATCHDOG_AUTH_MODE` | The token is                                                                                          |
-| -------------------- | ----------------------------------------------------------------------------------------------------- |
-| `token` (default)    | `WATCHDOG_ADMIN_TOKEN`, at least 32 characters, compared in constant time                             |
-| `jwt`                | An HS256 JWT signed with `WATCHDOG_JWT_SECRET`, with a `sub`, whose role claim equals the admin role  |
+| `WATCHDOG_AUTH_MODE` | The token is                                                                                                      |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `token` (default)    | `WATCHDOG_ADMIN_TOKEN`, at least 32 characters, compared in constant time                                         |
+| `jwt`                | An HS256 JWT signed with `WATCHDOG_JWT_SECRET`, with a `sub` and an `exp`, whose role claim equals the admin role |
 
 In `jwt` mode, `WATCHDOG_SESSION_CHECK_URL` (optional) is called with `GET` and the same bearer token on each request: `200`
 means the session is live, `401` or `403` means it is revoked, anything else refuses.
 
-| Answer | Meaning                                                                            |
-| ------ | ---------------------------------------------------------------------------------- |
-| `401`  | Missing, wrong or expired token, or revoked session                                |
-| `403`  | Valid JWT without the admin role                                                   |
-| `503`  | Authentication is not configured (the log says why), or the session check failed   |
+| Answer | Meaning                                                                          |
+| ------ | -------------------------------------------------------------------------------- |
+| `401`  | Missing, wrong or expired token, or revoked session                              |
+| `403`  | Valid JWT without the admin role                                                 |
+| `503`  | Authentication is not configured (the log says why), or the session check failed |
 
 Authentication runs before parameter validation. A bad parameter answers `400 { code, message, errorCode }`.
 
@@ -29,30 +29,31 @@ curl -s -H "Authorization: Bearer $WATCHDOG_ADMIN_TOKEN" http://127.0.0.1:8080/a
 
 ## Without authentication
 
-| Route                   | Answer                                                                                                   |
-| ----------------------- | -------------------------------------------------------------------------------------------------------- |
-| `GET /api/v1/health`    | `200` while the process serves requests. No data. Used by the container health check                     |
-| `GET /health/heartbeat` | Whether every expected watcher is reporting; `503` if not. Rate limited. Not proxied by the dashboard    |
+| Route                   | Answer                                                                                                                       |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/v1/health`    | `200` while the process serves requests. No data. Used by the container health check                                         |
+| `GET /health/heartbeat` | Whether every expected watcher is reporting; `503` if not. Rate limited per connecting address. Not proxied by the dashboard |
 
-A path containing `..`, a backslash or an encoded dot or slash is refused with `404`.
+A path containing `..`, a backslash or an encoded dot or slash is refused with `404`. A request target that is not a URL
+(for example `//[`) is answered `400`.
 
 ## Alerts and events
 
 All paths below are under `/api/admin/watchdog/`.
 
-| Method and path             | Purpose                                                       |
-| --------------------------- | ------------------------------------------------------------- |
-| `GET alerts`                | Open alerts, newest first (`limit`)                           |
-| `GET alerts/search`         | Search, filter, sort, paginate, facets over alerts            |
-| `GET alerts/:id`            | One alert with its request, guidance and context              |
-| `POST alerts/:id/ack`       | Acknowledge                                                   |
-| `GET events`                | Search, filter, sort, paginate, facets over events            |
-| `GET heartbeats`            | Each watcher's state                                          |
-| `GET heartbeats/history`    | State changes plus 5-minute samples                           |
-| `GET insights?window=`      | `24h`, `7d` or `30d`: timeline, top lists, anomalies          |
-| `GET actions`               | Actions recorded (fail2ban bans)                              |
-| `GET actions/search`        | The same with search and filters                              |
-| `GET export`                | A dataset or a report as a file                               |
+| Method and path          | Purpose                                              |
+| ------------------------ | ---------------------------------------------------- |
+| `GET alerts`             | Open alerts, newest first (`limit`)                  |
+| `GET alerts/search`      | Search, filter, sort, paginate, facets over alerts   |
+| `GET alerts/:id`         | One alert with its request, guidance and context     |
+| `POST alerts/:id/ack`    | Acknowledge                                          |
+| `GET events`             | Search, filter, sort, paginate, facets over events   |
+| `GET heartbeats`         | Each watcher's state                                 |
+| `GET heartbeats/history` | State changes plus 5-minute samples                  |
+| `GET insights?window=`   | `24h`, `7d` or `30d`: timeline, top lists, anomalies |
+| `GET actions`            | Actions recorded (fail2ban bans)                     |
+| `GET actions/search`     | The same with search and filters                     |
+| `GET export`             | A dataset or a report as a file                      |
 
 ### Parameters
 
@@ -60,7 +61,7 @@ All paths below are under `/api/admin/watchdog/`.
   `kind`, `category` (`threat` or `monitoring-gap`), `from`, `to` (ISO 8601), `sort` (`detectedAt` or `severity`), `order`
   (`desc` default), `page`, `pageSize`.
   Answer: `{ items: [{ id, detectedAt, domain, source, kind, severity, rawSeverity, verdict, outcome, summary, evidence }],
-  total, page, pageSize, totalPages, facets }`. Facets are `[{ value, count }]`, top 20 each.
+total, page, pageSize, totalPages, facets }`. Facets are `[{ value, count }]`, top 20 each.
 - **`alerts/search`**: `q`, `severity` (high, low), `status` (pending, emailed, digesting, digested, stored, email-failed),
   `domain`, `verdict`, `outcome`, `noise` (`exclude` default, `only`, `all`), `acknowledged` (`false` default, `true`, `all`),
   `from`, `to`, `sort` (`createdAt`, `severity`, `lastSeenAt`), `order`, `page`, `pageSize`.

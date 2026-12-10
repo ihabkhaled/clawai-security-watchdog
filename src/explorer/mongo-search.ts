@@ -3,7 +3,7 @@ import { WATCHDOG_ALERTS_OWN_COLLECTION } from '../alerting/constants/alerting.c
 import { toActionSummary } from '../alerting/mongo/watchdog-dashboard-reader';
 import type { WatchdogAlertRecordDocument } from '../alerting/types/alerting.types';
 import type { WatchdogActionSummary } from '../alerting/types/ports.types';
-import { toAlertSummary } from '../alerting/utilities/alert-record-mapper.utility';
+import { toApiAlert } from '../alerting/utilities/alert-record-mapper.utility';
 import type { AutoActionAuditRecord } from '../auto-action/watchdog-actions-repository';
 import {
   getDatabase,
@@ -16,6 +16,7 @@ import {
   ALERT_CONTEXT_COUNT_CAP,
   ALERT_CONTEXT_WINDOW_HOURS,
   assembleAlertDetail,
+  readProbeFamily,
   type AlertDetail,
   type AlertDetailReaderPort,
 } from './alert-detail';
@@ -51,14 +52,24 @@ import type {
 } from './explorer.types';
 import type { Verdict } from './verdict.constants';
 
-type AlertRow = WatchdogAlertRecordDocument & { _verdict: Verdict; _kind: string | null };
+type AlertRow = WatchdogAlertRecordDocument & {
+  _verdict: Verdict;
+  _kind: string | null;
+  _probeFamily?: unknown;
+};
 
 const QUERY_OPTIONS = { maxTimeMS: 15_000 };
 /** Exports sort more rows than a page does, so they may spill to disk and run longer. */
 const EXPORT_OPTIONS = { maxTimeMS: 60_000, allowDiskUse: true };
 
 function toAlertItem(row: AlertRow): AlertSearchItem {
-  return { ...toAlertSummary(row), verdict: row._verdict, kind: row._kind ?? null };
+  const { probeFamily } = readProbeFamily(row._probeFamily);
+  return {
+    ...(probeFamily === undefined ? {} : { evidence: { probeFamily } }),
+    ...toApiAlert(row),
+    verdict: row._verdict,
+    kind: row._kind ?? null,
+  };
 }
 
 async function aggregateAlerts<TRow extends Document>(

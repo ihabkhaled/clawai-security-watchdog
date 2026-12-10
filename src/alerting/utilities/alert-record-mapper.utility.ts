@@ -4,6 +4,7 @@ import {
   WATCHDOG_MONITORING_GAP_KINDS,
 } from '../constants/alerting.constants';
 import { toCampaignStart, toPublicCampaign } from '../../campaign/campaign';
+import { toEvidenceView } from '../../explorer/alert-detail';
 import { effectiveKind } from '../../explorer/classify-verdict';
 import {
   isAttackOutcome,
@@ -119,11 +120,13 @@ export function toEventAlertInput(event: WatchdogEvent): WatchdogAlertRecordInpu
   const kind = effectiveKind(event.rawEvidence);
   const outcome = eventOutcome(event);
   const campaignStart = toCampaignStart(event, kind, outcome, seenAt);
+  const evidence = toEvidenceView(event.rawEvidence);
   // A campaign is found by family, address, path and time, so its id only has to be unique.
   const findingKey = campaignStart === null ? dedupeKey : `${dedupeKey}:${event.id}`;
   return {
     ...campaignStart,
     ...(kind === '' ? {} : { kind }),
+    ...(evidence?.probeFamily === undefined ? {} : { probeFamily: evidence.probeFamily }),
     ...(outcome === null ? {} : { outcome, outcomeCounts: { [outcome]: 1 } }),
     findingId: `${WATCHDOG_ALERT_EVENT_FINDING_ID_PREFIX}${findingKey}`,
     recommendedAction: 'alert',
@@ -141,6 +144,14 @@ export function toEventAlertInput(event: WatchdogEvent): WatchdogAlertRecordInpu
     lastEventId: event.id,
     category: classifyEventCategory(event),
   };
+}
+
+/** What the admin API returns: `recommendedAction` is the pipeline's own routing word, not for readers. */
+export function toApiAlert(
+  document: WatchdogAlertRecordDocument,
+): Omit<WatchdogAlertSummary, 'recommendedAction'> {
+  const { recommendedAction: _internal, ...alert } = toAlertSummary(document);
+  return alert;
 }
 
 /** Projects a stored Mongo document to the plain object the API and email layers use. */
@@ -174,5 +185,8 @@ export function toAlertSummary(document: WatchdogAlertRecordDocument): WatchdogA
     ...(document.outcome === undefined ? {} : { outcome: document.outcome }),
     ...(document.outcomeCounts === undefined ? {} : { outcomeCounts: document.outcomeCounts }),
     ...(document.campaign === undefined ? {} : { campaign: toPublicCampaign(document.campaign) }),
+    ...(document.probeFamily === undefined
+      ? {}
+      : { evidence: { probeFamily: document.probeFamily } }),
   };
 }

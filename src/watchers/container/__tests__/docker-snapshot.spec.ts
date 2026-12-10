@@ -4,15 +4,23 @@ import { loadContainerWatcherConfig } from '../config';
 import { isRootUser, parseDockerSnapshot, resolveComposeService } from '../docker-snapshot';
 import { rawContainer } from './fixtures';
 
-const known = loadContainerWatcherConfig().knownComposeServices;
+const { knownComposeServices: known, projectPrefixes } = loadContainerWatcherConfig();
+const resolve = (name: string): string => resolveComposeService(name, known, projectPrefixes);
 
 describe('docker.json parsing', () => {
   it('resolves compose services behind project prefixes and replica suffixes', () => {
-    expect(resolveComposeService('/app-chat-service-1', known)).toBe('chat-service');
-    expect(resolveComposeService('myproj-pg-chat-1', known)).toBe('pg-chat');
-    expect(resolveComposeService('nginx', known)).toBe('nginx');
-    expect(resolveComposeService('app-crypto-miner-1', known)).toBe('app-crypto-miner');
+    expect(resolve('/app-chat-service-1')).toBe('chat-service');
+    expect(resolve('myproj-pg-chat-1')).toBe('pg-chat');
+    expect(resolve('nginx')).toBe('nginx');
+    expect(resolve('app-crypto-miner-1')).toBe('crypto-miner');
   });
+
+  it.each(['x-mongodb', 'evil-redis-1', 'miner-pg-chat', 'app-x-nginx'])(
+    'does not take %s for a known service',
+    (name) => {
+      expect(known.has(resolve(name))).toBe(false);
+    },
+  );
 
   it('detects root users', () => {
     expect(isRootUser('0')).toBe(true);
@@ -36,6 +44,7 @@ describe('docker.json parsing', () => {
         ],
       },
       known,
+      projectPrefixes,
     );
     expect(parsed).toHaveLength(2);
     expect(parsed[0]).toMatchObject({

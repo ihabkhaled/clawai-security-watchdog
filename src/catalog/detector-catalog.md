@@ -27,8 +27,8 @@ Signs of a break-in, or of a hostile action that worked.
 
 - Watcher: log
 - Dashboard severity: stored as confirmed-threat: critical; stored as suspicious: medium; stored as info: low.
-- What it means: An address that attacked in the last 15 minutes (attack text, a scanner path, a path sweep or an unusual request) then got a success answer on an admin route, a data export or the sign-in route. A sign-in after attack text is reported as credential-attack-succeeded instead.
-- Common false alarms: A staff member whose own search text looked like an attack. Many people behind one shared address, one of them scanning.
+- What it means: An address that attacked in the last 15 minutes (attack text in the path or confirmed, a scanner path, a path sweep or an unusual request) then got a success answer on an admin route, a data export or the sign-in route. A sign-in after attack text is reported as credential-attack-succeeded instead.
+- Common false alarms: Many people behind one shared address, one of them scanning. A broken page that asks for many missing files.
 - What to check: Find which account made the successful request, and what else that address did. Ask the owner whether it was them.
 - When to act: When nobody on your team did it. Sign the account out everywhere, change its password and block the address.
 
@@ -49,7 +49,7 @@ Signs of a break-in, or of a hostile action that worked.
 
 - Watcher: log
 - Dashboard severity: stored as confirmed-threat: critical; stored as suspicious: medium; stored as info: low.
-- What it means: One address failed to sign in 5 times, or sent attack text, and then signed in successfully within 15 minutes.
+- What it means: One address failed to sign in 10 times, or attacked, and then signed in successfully within 15 minutes. Attack text that only sat in a search or query of an answered request does not count.
 - Common false alarms: A real user who forgot their password and then remembered it. Many people behind one shared office address.
 - What to check: Find which account signed in from that address, and what it did afterwards. Ask the owner whether it was them.
 - When to act: When the owner did not do it, or the account is an administrator. Sign the account out everywhere and have the password changed.
@@ -574,6 +574,17 @@ Hostile activity with no sign that it worked.
 - Common false alarms: A script or service using an old password. A person mistyping several times.
 - What to check: Look at the source address and the account names tried. See whether any attempt then succeeded.
 - When to act: When a success follows, or the source is inside your own network and should know the password.
+
+### `login-failure-flood`
+
+**Many failed sign-ins from one address**
+
+- Watcher: log
+- Dashboard severity: stored as confirmed-threat: high; stored as suspicious: medium; stored as info: low.
+- What it means: One address collected 50 refused or rate-limited sign-ins within 15 minutes. Someone is guessing passwords. It is reported once an hour per address.
+- Common false alarms: A program of yours that keeps retrying with an old password. A very large office behind one shared address.
+- What to check: See whether the same address ever signed in successfully, and whether the automatic ban caught it.
+- When to act: When it keeps going after a ban, or a sign-in from that address succeeds. Block the address and check the accounts.
 
 ### `auth-sudo-failure-burst`
 

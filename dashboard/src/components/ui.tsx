@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { ApiError } from '../api/client';
-import { formatDateTime, formatNumber, isIpAddress, labelOf } from '../lib/format';
+import { bareAddress, formatDateTime, formatNumber, isIpAddress, labelOf } from '../lib/format';
 import {
   OUTCOME_LABELS,
   SEVERITY_LABELS,
@@ -38,9 +38,10 @@ export function OutcomeBadge({ outcome }: { outcome: string | null | undefined }
 }
 
 export function AddressLink({ source }: { source: string }) {
-  return isIpAddress(source) ? (
-    <Link to={`/addresses/${encodeURIComponent(source)}`} className="break">
-      {source}
+  const address = bareAddress(source);
+  return isIpAddress(address) ? (
+    <Link to={`/addresses/${encodeURIComponent(address)}`} className="break">
+      {address}
     </Link>
   ) : (
     <span className="break">{source}</span>
@@ -200,7 +201,9 @@ export function CountList({
         {items.map((item) => (
           <li key={item.value}>
             <div className="bar-label">
-              <span className="min0 break">{render(item.value)}</span>
+              <span className="min0 break">
+                {item.value ? render(item.value) : <span className="muted">Not set</span>}
+              </span>
               <span className="num">{formatNumber(item.count)}</span>
             </div>
             <div className="meter" aria-hidden="true">

@@ -1,17 +1,25 @@
 import { toHttpEvidence } from '../../../../outcome/http-evidence';
 import { setBounded } from '../../../bounded-map';
-import { isAdminSuccess, isUnderPrefix, pathnameOf } from '../../../request-path';
+import { reachedAdminRoute } from '../../../request-path';
 import type { LogWatcherConfig } from '../../config';
+import { readablePath } from '../../readable-path';
 import type { DetectorFinding, ParsedNginxAccessLine } from '../../types';
+import { isLoginRequest } from '../credential-attack.detector';
 import type { AttackRecord } from './attack-history';
-import { API_PREFIX, LOGIN_PATH, MAX_TRACKED_SOURCES } from './behaviour.constants';
+import { API_PREFIX, MAX_TRACKED_SOURCES } from './behaviour.constants';
 
 type SuccessConfig = Pick<
   LogWatcherConfig,
-  'adminRoutePrefixes' | 'adminRouteExemptPrefixes' | 'attackMemoryMs'
+  'adminRoutePrefixes' | 'adminRouteExemptPrefixes' | 'attackMemoryMs' | 'loginPaths'
 >;
 
 export type SensitiveRoute = 'login' | 'admin' | 'export';
+
+const ROUTE_SUBJECTS: Readonly<Record<SensitiveRoute, string>> = {
+  login: 'A sign-in',
+  admin: 'An admin request',
+  export: 'An export request',
+};
 
 const EXPORT_SEGMENTS: ReadonlySet<string> = new Set(['export', 'exports']);
 
@@ -22,9 +30,10 @@ export function sensitiveSuccess(
 ): SensitiveRoute | null {
   if (line.status < 200 || line.status > 299) return null;
   if (line.method === 'OPTIONS' || line.method === 'HEAD') return null;
-  const path = pathnameOf(line.path).toLowerCase();
-  if (line.method === 'POST' && isUnderPrefix(path, [LOGIN_PATH])) return 'login';
-  if (isAdminSuccess(line, config.adminRoutePrefixes, config.adminRouteExemptPrefixes)) {
+  if (isLoginRequest(line, config.loginPaths)) return 'login';
+  const path = readablePath(line.path);
+  const request = { method: line.method, status: line.status, rawPath: line.path, readPath: path };
+  if (reachedAdminRoute(request, config.adminRoutePrefixes, config.adminRouteExemptPrefixes)) {
     return 'admin';
   }
   const isExport =
@@ -63,7 +72,8 @@ export class SuccessAfterAttackDetector {
       kind: 'success-after-attack',
       outcome: evidence.outcome,
       source: line.remoteAddr,
-      summary: `A ${route === 'login' ? 'sign-in' : `${route} request`} succeeded for "${line.remoteAddr}" after it attacked: "${evidence.method} ${evidence.path}" -> ${line.status}`,
+      // eslint-disable-next-line security/detect-object-injection -- `route` is a closed union.
+      summary: `${ROUTE_SUBJECTS[route]} succeeded for "${line.remoteAddr}" after it attacked: "${evidence.method} ${evidence.path}" -> ${line.status}`,
       evidence: {
         ...evidence,
         route,

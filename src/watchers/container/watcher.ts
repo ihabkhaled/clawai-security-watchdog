@@ -91,7 +91,11 @@ export class ContainerWatcher {
       if (result.collectedAt === this.lastCollectedAt) return [];
       this.lastCollectedAt = result.collectedAt;
 
-      const containers = parseDockerSnapshot(result.data, this.config.knownComposeServices);
+      const containers = parseDockerSnapshot(
+        result.data,
+        this.config.knownComposeServices,
+        this.config.projectPrefixes,
+      );
       const findings = this.evaluate(containers, nowMs);
       for (const entry of findings) this.emit(this.toWatchdogEvent(entry, nowMs));
       return findings;

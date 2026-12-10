@@ -192,7 +192,7 @@ export interface Dashboard {
   hourOfDay: number[];
   needsAttention: {
     id: string;
-    kind: string;
+    kind: string | null;
     source: string | null;
     outcome: string | null;
     explanation: string;
@@ -220,7 +220,7 @@ export interface AddressProfile {
   recent: {
     id: string;
     detectedAt: string;
-    kind: string;
+    kind: string | null;
     summary: string;
     outcome: string | null;
   }[];

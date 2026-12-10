@@ -19,10 +19,12 @@ These make the biggest difference, because the defaults know nothing about your 
 | --------------------------------------------------------------------- | ------------------------------------------------------------ |
 | `WATCHDOG_AUTH_ALLOWED_SSH_USERS`                                     | A successful ssh login by anyone else is a confirmed threat  |
 | `WATCHDOG_EXTRA_KNOWN_CONTAINERS`                                     | Turns on the unknown-container check                         |
+| `WATCHDOG_CONTAINER_PROJECT_PREFIXES`                                 | Lets `myapp-web-1` count as `web`                            |
 | `WATCHDOG_BACKEND_CONTAINERS`, `WATCHDOG_EXPECTED_BACKEND_IMAGE_PREFIXES` | Turns on the root-user and unexpected-image checks       |
 | `WATCHDOG_NETWORK_MONITORED_CONTAINERS`                               | Containers that should never connect to the internet         |
 | `WATCHDOG_NETWORK_EXPECTED_PORTS`                                     | Public ports beyond 22, 80 and 443 are reported              |
 | `WATCHDOG_ADMIN_ROUTE_PREFIXES`, `WATCHDOG_ADMIN_ROUTE_EXEMPT_PREFIXES` | Your admin routes, so refused calls to them are noticed    |
+| `WATCHDOG_LOGIN_PATHS`                                                  | Your sign-in routes, so password guessing is noticed       |
 | `WATCHDOG_NGINX_INTERNAL_ONLY_PATH_PREFIXES`                          | Routes that must never answer from outside                   |
 | `WATCHDOG_MONITORED_DOMAINS`                                          | Certificate expiry                                           |
 

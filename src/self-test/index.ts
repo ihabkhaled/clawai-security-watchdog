@@ -27,6 +27,9 @@ export function start(): void {
       );
     });
   };
-  setTimeout(run, FIRST_RUN_DELAY_MS).unref();
-  setInterval(run, intervalMs).unref();
+  // The interval starts with the first run: started together, a 60 s interval would fire twice at once.
+  setTimeout(() => {
+    run();
+    setInterval(run, intervalMs).unref();
+  }, FIRST_RUN_DELAY_MS).unref();
 }

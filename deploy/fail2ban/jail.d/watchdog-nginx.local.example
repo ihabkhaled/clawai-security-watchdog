@@ -2,6 +2,11 @@
 #
 # logpath is the access log written with the watchdog_edge format (deploy/nginx).
 #
+# backend = auto is set on EVERY jail on purpose: some distributions (Ubuntu 24.04) set
+# `backend = systemd` in [DEFAULT], and a systemd jail ignores logpath: it starts, reports no error and
+# never bans anything. Check: `fail2ban-client status watchdog-nginx-scan` must say "File list", not
+# "Journal matches".
+#
 # chain: use INPUT when nginx runs on the host. When nginx runs in Docker, web traffic goes through
 # FORWARD and an INPUT ban does not stop it: use DOCKER-USER.
 #
@@ -14,6 +19,7 @@ ignoreip = 127.0.0.1/8 ::1
 [watchdog-nginx-scan]
 enabled   = true
 filter    = watchdog-nginx-scan
+backend   = auto
 logpath   = /var/log/nginx/access.log
 banaction = iptables-allports
 chain     = INPUT
@@ -27,6 +33,7 @@ bantime.maxtime     = 30d
 [watchdog-nginx-flood]
 enabled   = true
 filter    = watchdog-nginx-flood
+backend   = auto
 logpath   = /var/log/nginx/access.log
 banaction = iptables-allports
 chain     = INPUT
@@ -40,6 +47,7 @@ bantime.maxtime     = 7d
 [watchdog-nginx-auth]
 enabled   = true
 filter    = watchdog-nginx-auth
+backend   = auto
 logpath   = /var/log/nginx/access.log
 banaction = iptables-allports
 chain     = INPUT
@@ -54,6 +62,7 @@ bantime.maxtime     = 7d
 [watchdog-nginx-fakebot]
 enabled   = false
 filter    = watchdog-nginx-fakebot
+backend   = auto
 logpath   = /var/log/nginx/access.log
 banaction = iptables-allports
 chain     = INPUT
@@ -68,6 +77,7 @@ bantime.maxtime     = 7d
 [watchdog-nginx-crawler-abuse]
 enabled   = false
 filter    = watchdog-nginx-crawler-abuse
+backend   = auto
 logpath   = /var/log/nginx/access.log
 banaction = iptables-allports
 chain     = INPUT

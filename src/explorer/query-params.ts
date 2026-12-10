@@ -25,7 +25,8 @@ export const MAX_PAGE_SIZE = 100;
 export const DEFAULT_PAGE_SIZE = 25;
 export const MAX_PAGE = 10_000;
 const MAX_LIST_ITEMS = 20;
-const MAX_TOKEN_LENGTH = 100;
+/** Long enough for a log file path used as a source. */
+const MAX_TOKEN_LENGTH = 256;
 
 const EVENT_SORTS: readonly EventSortField[] = ['detectedAt', 'severity'];
 const HISTORY_SORTS: readonly HistorySortField[] = ['at', 'domain', 'severity'];
@@ -45,8 +46,11 @@ const ALERT_SORTS: readonly AlertSortField[] = ['createdAt', 'severity', 'lastSe
 const ACKNOWLEDGED: readonly AcknowledgedFilter[] = ['false', 'true', 'all'];
 const NOISE: readonly NoiseFilter[] = ['exclude', 'only', 'all'];
 const ACTION_OUTCOMES: readonly ActionOutcome[] = ['SIMULATED', 'SUCCEEDED', 'FAILED'];
-/** Domains, sources (IPs, names) and kinds: a conservative token alphabet, no regex or operator characters. */
-const TOKEN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:@-]*$/;
+/**
+ * Domains, sources (IPv4, IPv6 such as `::1`, names, log file paths) and kinds (joined with `+`). The value is
+ * only ever compared exactly, never run as a pattern; `$`, braces, brackets and other operator characters stay out.
+ */
+const TOKEN_PATTERN = /^[A-Za-z0-9/:][A-Za-z0-9._:@/+-]*$/;
 /** Characters of an ISO date or date-time only; the value is then parsed by `Date.parse`. */
 const ISO_PATTERN = /^[0-9TZz:.+-]{10,35}$/u;
 

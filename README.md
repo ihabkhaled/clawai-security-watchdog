@@ -46,8 +46,10 @@ Read this before you rely on it.
 - **Dependency vulnerability scanning does nothing** in the shipped container (no scanner is installed in it).
 - **The admin API has no rate limit.** Keep it private.
 - **Request bodies are not seen.** An attack inside a POST body is invisible.
-- **On Docker Desktop with a Windows folder mounted, new log lines are not seen.** A Docker volume on Linux works. A bind mount
-  from a Linux host has not been tested yet: after installing, check that a new request shows up.
+- **Run it on Linux.** Log folders mounted from the Docker host work, also after rotation. A Windows folder mounted through
+  Docker Desktop has not been tested.
+- **The auth log is mounted as one file**, so the watchdog has to be recreated after it is rotated
+  ([install step 5](INSTALL.md#5-auth-log-and-your-sign-in-routes)).
 - **The CI workflow in `.github/workflows` has never run.**
 - The dashboard is in English only.
 - One server per installation. nginx logs only. No releases or published images yet.

@@ -62,6 +62,7 @@ const ATTACK_KINDS: readonly string[] = [
   'connection-probing',
   'denied-call-burst',
   'auth-failure-burst',
+  'login-failure-flood',
   'auth-sudo-failure-burst',
   'auth-sudo-ambiguous-line',
   'unauthenticated-access-burst',

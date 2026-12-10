@@ -5,15 +5,15 @@ watcher without input shows as **idle** with a reason, and nothing breaks.
 
 ## Requirements
 
-- A Linux server with Docker and Docker Compose v2.
+- A Linux server with Docker and Docker Compose 2.24 or newer (`docker compose version`).
 - nginx 1.17.6 or newer in front of your application, for the web detectors.
 - About 1 GB of free memory for the three containers, and disk for 90 days of events.
 - For the host collector: `python3` and systemd.
 
 Commands below are for Debian or Ubuntu.
 
-Docker Desktop on Windows is not enough: new lines in a log file mounted from Windows are not seen. A Linux host bind mount has
-not been tested yet, so do the check in step 13.
+**Where settings go:** every `NAME=value` below is a line in the `.env` file next to `docker-compose.yml`. After you change
+`.env`, apply it with `docker compose up -d`. A restart alone does not reload it.
 
 ## 1. Get the code and set two secrets
 
@@ -26,7 +26,7 @@ openssl rand -hex 24    # put it in WATCHDOG_MONGO_PASSWORD
 openssl rand -hex 32    # put it in WATCHDOG_ADMIN_TOKEN
 ```
 
-Also set the ssh accounts you really use, so a login by anyone else is reported:
+Also add to `.env` the ssh accounts you really use, so a login by anyone else is reported:
 
 ```bash
 WATCHDOG_AUTH_ALLOWED_SSH_USERS=deploy,alice
@@ -91,15 +91,32 @@ Plain `combined` logs also work, with less detail in each alert.
 
 The log files must be readable by group `HOST_LOG_GID` (default `4`, `adm` on Debian and Ubuntu).
 
-## 5. Auth log
+## 5. Auth log and your sign-in routes
 
-Mounted from `/var/log/auth.log`. Set `HOST_AUTH_LOG=/var/log/secure` on RHEL-like systems, or `/dev/null` if the host has none.
+Mounted from `/var/log/auth.log`, that one file only. Set `HOST_AUTH_LOG=/var/log/secure` in `.env` on RHEL-like systems, or
+`/dev/null` if the host has none.
 
-It is a single-file mount: after logrotate replaces the file, the container still sees the old one. Restart it from logrotate, for
-example in `/etc/logrotate.d/rsyslog`, inside `postrotate`:
+**Limitation:** after logrotate replaces the file, the container still reads the old one. Recreate the watchdog from logrotate,
+for example in `/etc/logrotate.d/rsyslog`, inside `postrotate`:
 
 ```bash
-cd /path/to/clawai-security-watchdog && docker compose restart watchdog
+cd /path/to/clawai-security-watchdog && docker compose up -d --no-deps --force-recreate watchdog
+```
+
+**Opt-in instead: mount the log folder.** Rotation then needs no hook. The price: the container can read every file in that
+folder that group `HOST_LOG_GID` may read, and system logs can hold passwords and tokens. Use it only if you accept that, or
+point it at a folder that holds nothing but the auth log (rsyslog can write it there). In `.env`:
+
+```bash
+HOST_AUTH_LOG=/var/log
+WATCHDOG_OS_AUTH_LOG_PATHS=/host/auth.log/auth.log
+```
+
+Tell the watchdog where your users sign in, so it can spot password guessing. The default is
+`/api/v1/auth/login,/api/auth/login,/auth/login,/login`:
+
+```bash
+WATCHDOG_LOGIN_PATHS=/api/session,/api/auth/login
 ```
 
 ## 6. Host collector
@@ -115,13 +132,17 @@ sudo bash deploy/host-collector/install.sh --check
 ```
 
 It writes to `/var/lib/security-watchdog/host`, which the compose file mounts. Run `docker compose up -d` again.
+`--check` skips the parts whose program is not installed, for example fail2ban.
 
-Tell the watchdog which containers are yours. There is no built-in list: while a list is empty, its check is off.
+Tell the watchdog which containers are yours, in `.env`. There is no built-in list: while a list is empty, its check is off.
 
 ```bash
 # Compose service names you expect. Anything else is reported as unknown.
 # Include the watchdog's own: watchdog,mongo,dashboard
 WATCHDOG_EXTRA_KNOWN_CONTAINERS=web,api,worker,db,watchdog,mongo,dashboard
+# Your Compose project names. A container is called <project>-<service>-1, and only these
+# prefixes are removed from it. Keep security-watchdog (this stack).
+WATCHDOG_CONTAINER_PROJECT_PREFIXES=security-watchdog,myapp
 # Services you build yourself: turns on the "runs as root" and "unexpected image" checks.
 WATCHDOG_BACKEND_CONTAINERS=web,api,worker
 # Their image names (the part after the last /) must start with one of these.
@@ -188,17 +209,21 @@ docker network connect security-watchdog_app myapp-db
 
 (To make this permanent, add that network to your application's compose file as an external network.)
 
-Then `docker compose up -d watchdog`.
+Then run `docker compose up -d`.
 
 Notes:
 
 - Postgres must use `scram-sha-256` passwords. md5 and cleartext are refused.
 - A Redis ACL user disappears when Redis restarts, unless you use an `aclfile`. Run the script again.
+- The script never puts a password on a command line.
+- The Redis monitoring user can read every Redis user's password hash (`ACL LIST`) and can empty the failed-login log
+  (`ACL LOG RESET`). The watcher needs `ACL LIST` and `ACL LOG`, and Redis cannot narrow them. Use long random Redis
+  passwords.
 - For a managed database, create the user by hand with the grants shown in the script and set the URL yourself.
 
 ## 9. Email and webhook
 
-Without either, alerts are only shown on the dashboard.
+Without either, alerts are only shown on the dashboard. Add what you want to `.env`, then `docker compose up -d`.
 
 Email:
 
@@ -208,7 +233,8 @@ WATCHDOG_EMAIL_PROVIDER=smtp
 WATCHDOG_EMAIL_FROM=watchdog@example.com
 WATCHDOG_EMAIL_TO=you@example.com
 WATCHDOG_SMTP_HOST=smtp.example.com
-# 465 uses TLS from the start; any other port uses STARTTLS
+# 465 uses TLS from the start; any other port uses STARTTLS.
+# WATCHDOG_SMTP_SECURE=true or false overrides that.
 WATCHDOG_SMTP_PORT=587
 WATCHDOG_SMTP_USER=...
 WATCHDOG_SMTP_PASS=...
@@ -231,13 +257,21 @@ Set `WATCHDOG_PUBLIC_URL` to the address you open the dashboard at, so messages 
 ## 10. Self-test
 
 Proves the whole chain works: the watchdog sends a harmless bad request through your real nginx, expects a 404, and expects to see
-it in the log. If either fails you get an alert that monitoring is broken. Needs step 4.
+it in the log. If either fails you get an alert that monitoring is broken. Needs step 4. Add to `.env`, then
+`docker compose up -d`:
 
 ```bash
 WATCHDOG_SELF_TEST_URL=https://your-domain.example
 ```
 
-It runs every hour. A successful run writes `self-test passed` to the log.
+The watchdog **container** must be able to reach that address. `localhost` and `127.0.0.1` are the container itself, not your
+server. Check it:
+
+```bash
+docker compose exec watchdog node -e "fetch(process.env.WATCHDOG_SELF_TEST_URL).then((r)=>console.log(r.status)).catch((e)=>console.log(e.cause?.message ?? e.message))"
+```
+
+Any number means it is reachable. It runs every hour. A successful run writes `self-test passed` to the log.
 
 ## 11. TLS certificates
 
@@ -253,8 +287,15 @@ Shows the country and network of an attacking address, from a file you download.
 ## 13. Check it
 
 1. Dashboard, heartbeats: every watcher you set up is **active**. Idle ones say why.
-2. From another machine, request a file that should not exist: `curl -s -o /dev/null -w '%{http_code}\n' https://your-domain.example/.env`.
-   Within seconds the Events page shows it, refused. (With fail2ban on, repeating it gets that address banned.)
+2. From another machine, send a request that looks like an attack and reads nothing:
+
+   ```bash
+   curl -s -o /dev/null -w '%{http_code}\n' 'https://your-domain.example/@fs/etc/passwd'
+   ```
+
+   It prints `404`. Within seconds the Events page shows it, refused at the edge, and Alerts lists it under **Refused at edge**.
+   A single request for an ordinary scanner path such as `/.env` is refused too, but creates no event on its own: it takes
+   several. (With fail2ban on, repeating either gets that address banned.)
 3. `docker compose logs watchdog` has no repeating errors.
 
 ## Keep it healthy
@@ -265,8 +306,9 @@ Shows the country and network of an attacking address, from a file you download.
 - **Backups:** events are archived to the `watchdog-archive` volume before they are deleted (90 days). That is on the same disk:
   sync it somewhere else.
 - **Dead man's switch:** if the server dies, the watchdog dies with it. Use an outside uptime monitor on your site.
-- **Remove:** `docker compose down` (add `-v` to delete all data), `sudo systemctl disable --now security-watchdog-collector`, and
-  take the nginx and fail2ban files out.
+- **Remove:** first disconnect every database container you connected in step 8, or the network cannot be deleted:
+  `docker network disconnect security-watchdog_app myapp-db`. Then `docker compose down` (add `-v` to delete all data),
+  `sudo systemctl disable --now security-watchdog-collector`, and take the nginx and fail2ban files out.
 
 ## Using your own application's logins
 
@@ -274,7 +316,7 @@ By default one shared token protects the admin API. To accept your application's
 
 ```bash
 WATCHDOG_AUTH_MODE=jwt
-WATCHDOG_JWT_SECRET=...            # HS256 only
+WATCHDOG_JWT_SECRET=...            # HS256 only, at least 32 characters; every token needs an exp
 WATCHDOG_JWT_ROLE_CLAIM=role
 WATCHDOG_JWT_ADMIN_ROLE=ADMIN
 ```

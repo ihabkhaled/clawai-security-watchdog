@@ -47,6 +47,9 @@ export interface LogWatcherConfig {
   /** Paths under an admin prefix that every signed-in user owns (`/users/me/...`): a 401 there is a signed-out browser, not an attack. */
   adminRouteExemptPrefixes: string[];
 
+  /** The paths a `POST` signs in on: the failed, flooded and succeeded sign-in checks read these. */
+  loginPaths: string[];
+
   /** `path-sweep`: this many different missing paths from one address within the window. */
   pathSweepThreshold: number;
   pathSweepWindowMs: number;
@@ -92,7 +95,11 @@ function envFloat(name: string, fallback: number): number {
   return Number.isFinite(parsed) ? parsed : fallback;
 }
 
+/** Common sign-in routes. Set `WATCHDOG_LOGIN_PATHS` to yours: the sign-in attack checks read these. */
+const DEFAULT_LOGIN_PATHS = ['/api/v1/auth/login', '/api/auth/login', '/auth/login', '/login'];
+
 export function loadLogWatcherConfig(): LogWatcherConfig {
+  const loginPaths = envList('WATCHDOG_LOGIN_PATHS', DEFAULT_LOGIN_PATHS);
   const authAllowedSshUsers = envList('WATCHDOG_AUTH_ALLOWED_SSH_USERS', []);
   return {
     appLogPaths: envList('WATCHDOG_APP_LOG_PATHS', []),
@@ -120,6 +127,9 @@ export function loadLogWatcherConfig(): LogWatcherConfig {
 
     adminRoutePrefixes: envList('WATCHDOG_ADMIN_ROUTE_PREFIXES', ['/api/admin', '/api/v1/admin']),
     adminRouteExemptPrefixes: envList('WATCHDOG_ADMIN_ROUTE_EXEMPT_PREFIXES', []),
+
+    // A value that lists nothing must not switch the sign-in checks off.
+    loginPaths: loginPaths.length > 0 ? loginPaths : DEFAULT_LOGIN_PATHS,
 
     pathSweepThreshold: envInt('WATCHDOG_PATH_SWEEP_THRESHOLD', 20),
     pathSweepWindowMs: envInt('WATCHDOG_PATH_SWEEP_WINDOW_MS', 5 * 60_000),

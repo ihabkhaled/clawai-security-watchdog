@@ -31,6 +31,8 @@ export interface SignatureFamily {
   patterns: readonly RegExp[];
   /** Strong like `patterns`, but only in the path: elsewhere they fit ordinary text. */
   pathPatterns?: readonly RegExp[];
+  /** Strong like `patterns`, but not read inside a search box: developers type these. */
+  outsideSearchPatterns?: readonly RegExp[];
   weakPatterns?: readonly RegExp[];
 }
 

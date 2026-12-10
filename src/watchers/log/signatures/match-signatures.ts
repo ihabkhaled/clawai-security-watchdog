@@ -1,6 +1,7 @@
 import { pathnameOf } from '../../request-path';
 import type { ParsedNginxAccessLine } from '../types';
-import { matchableText } from './normalise';
+import { readsFileThroughParameter, withoutSearchValues } from './file-parameters';
+import { matchableText, normalisedHalf } from './normalise';
 import { SIGNATURE_FAMILIES, SYSTEM_FILE_PATTERNS } from './signature-families.constants';
 import type { RequestPart, SignatureFamily, SignatureMatch } from './signature.types';
 
@@ -21,7 +22,10 @@ export function requestTexts(line: ParsedNginxAccessLine): RequestTexts {
 function matchIn(family: SignatureFamily, part: RequestPart, text: string): SignatureMatch | null {
   const strongHere =
     part === 'path' ? [...family.patterns, ...(family.pathPatterns ?? [])] : family.patterns;
-  const strong = strongHere.find((pattern) => pattern.test(text));
+  const searchless = part === 'path' ? text : withoutSearchValues(text);
+  const strong =
+    strongHere.find((pattern) => pattern.test(text)) ??
+    family.outsideSearchPatterns?.find((pattern) => pattern.test(searchless));
   const found = strong ?? family.weakPatterns?.find((pattern) => pattern.test(text));
   if (found === undefined) return null;
   return {
@@ -45,8 +49,9 @@ export function findSignatureMatches(texts: RequestTexts): SignatureMatch[] {
 }
 
 /**
- * A served request is a read of our files when the traversal is in the path itself, or the path or query
- * names a system file. A referer, a user agent or a search for "../docs" proves nothing.
+ * A served request is a read of our files when the traversal or system file is in the path itself, or a
+ * file-like parameter's value is such a path. A referer, a user agent or a search for "/etc/passwd"
+ * proves nothing.
  */
 export function asksForServerFile(
   matches: readonly SignatureMatch[],
@@ -55,9 +60,8 @@ export function asksForServerFile(
   if (matches.some((match) => match.category === 'path-traversal' && match.part === 'path')) {
     return true;
   }
-  return texts.some(
-    ([part, text]) =>
-      (part === 'path' || part === 'query') &&
-      SYSTEM_FILE_PATTERNS.some((pattern) => pattern.test(text)),
-  );
+  return texts.some(([part, text]) => {
+    if (part === 'path') return SYSTEM_FILE_PATTERNS.some((pattern) => pattern.test(text));
+    return part === 'query' && readsFileThroughParameter(normalisedHalf(text));
+  });
 }

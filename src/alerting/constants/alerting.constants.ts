@@ -28,6 +28,18 @@ export const WATCHDOG_ALERT_DIGEST_MAX_BATCH_SIZE = 2_000;
 export const WATCHDOG_FINDINGS_POLL_INTERVAL_MS = 5_000;
 export const WATCHDOG_FINDINGS_POLL_BATCH_SIZE = 100;
 
+/**
+ * At most this many immediate alert messages per hour. An anonymous client can create a new high
+ * alert with every varied URL, so the rest go into one summary message an hour.
+ */
+export const WATCHDOG_IMMEDIATE_ALERTS_PER_HOUR = 20;
+export const WATCHDOG_HOUR_MS = 60 * 60 * 1000;
+/** How often high alerts still pending (a failed claim, a restart, over budget) are picked up. */
+export const WATCHDOG_PENDING_SWEEP_INTERVAL_MS = 60_000;
+export const WATCHDOG_PENDING_SWEEP_BATCH_SIZE = 100;
+/** Alerts written out in the over-budget summary; the rest are counted. */
+export const WATCHDOG_SUMMARY_LISTED_MAX = 20;
+
 /** The alerts page of the dashboard (dashboard/src/app.tsx). */
 export const WATCHDOG_DASHBOARD_ALERTS_PATH = '/alerts';
 

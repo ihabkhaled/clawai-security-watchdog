@@ -145,6 +145,7 @@ describe('POST /api/admin/watchdog/alerts/:id/ack', () => {
     const body = result.body as { acknowledged: boolean; acknowledgedByUserId: string | null };
     expect(body.acknowledged).toBe(true);
     expect(body.acknowledgedByUserId).toBe('admin-7');
+    expect(body).not.toHaveProperty('recommendedAction');
   });
 
   it('answers 404 for an unknown alert id', async () => {

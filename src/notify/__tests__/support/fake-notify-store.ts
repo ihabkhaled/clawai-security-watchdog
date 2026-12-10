@@ -26,11 +26,18 @@ export class FakeNotifyStore implements NotifyStorePort {
   stats = periodStats();
   open: OpenAlertCounts = { open: 0, openHigh: 0 };
   pendingServed = false;
+  selfTestFailures = 0;
+  readonly periods: { from: Date; to: Date }[] = [];
   failStats = false;
   reminders: WatchdogAlertRecordDocument[] = [];
   readonly claims: { notBefore: Date; notAfter: Date; limit: number }[] = [];
 
-  async readPeriodStats(): Promise<PeriodStats> {
+  async countSelfTestFailures(): Promise<number> {
+    return this.selfTestFailures;
+  }
+
+  async readPeriodStats(from: Date, to: Date): Promise<PeriodStats> {
+    this.periods.push({ from, to });
     if (this.failStats) throw new Error('mongo down');
     return this.stats;
   }

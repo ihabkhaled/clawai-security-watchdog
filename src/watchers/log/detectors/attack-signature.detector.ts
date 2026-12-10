@@ -25,6 +25,20 @@ function countedCategories(matches: readonly SignatureMatch[]): number {
   return new Set(counted.map((match) => match.category)).size;
 }
 
+/**
+ * Whether the address should be remembered as an attacker, so that its next sign-in or admin request is
+ * critical. A weak match, or text that only sat in the query of an answered request, is too often a
+ * person searching: it is reported, but it does not follow them around.
+ */
+export function marksSource(finding: DetectorFinding): boolean {
+  if (finding.severity === 'confirmed-threat') return true;
+  const { matches } = finding.evidence as { matches: readonly SignatureMatch[] };
+  const strong = matches.filter((match) => !match.weak);
+  // nginx refuses at the edge only what its scanner rules name.
+  if (finding.outcome === 'refused-at-edge') return strong.length > 0;
+  return strong.some((match) => match.part === 'path');
+}
+
 function outcomeSentence(outcome: AttackOutcome, served: boolean): string {
   if (served) return 'attempt was SERVED';
   const sentences: Readonly<Record<AttackOutcome, string>> = {

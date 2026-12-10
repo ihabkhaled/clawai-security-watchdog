@@ -1,6 +1,7 @@
 import { canonicalAddress, parseAddress } from './ip-address';
 import { CLOUD_PROVIDER_WORDS, KNOWN_SCANNER_NAMES } from './ip-intel.constants';
 import type { AddressLocation } from './ip-intel.types';
+import { researchScannerOf } from './research-scanners';
 
 /** One address per line; comments and anything that is not an address are ignored. */
 export function parseTorExitList(text: string): ReadonlySet<string> | null {
@@ -22,7 +23,8 @@ export function addressTags(input: {
   const words = new Set(organisation.split(/[^a-z0-9]+/));
   const tags: string[] = [];
   if (CLOUD_PROVIDER_WORDS.some((word) => words.has(word))) tags.push('cloud-provider');
-  if (KNOWN_SCANNER_NAMES.some((name) => organisation.includes(name))) tags.push('known-scanner');
+  const named = KNOWN_SCANNER_NAMES.some((name) => organisation.includes(name));
+  if (named || researchScannerOf(input.address) !== null) tags.push('known-scanner');
   if (input.torExits?.has(input.address) === true) tags.push('tor-exit');
   if (input.banned) tags.push('previously-banned');
   return tags;

@@ -5,8 +5,7 @@ import {
 } from '../../self-protection/index';
 import { classifyHeartbeatSeverity } from '../../explorer/classify-severity';
 import type { SeverityClass } from '../../explorer/severity.constants';
-import { toAlertSummary } from '../utilities/alert-record-mapper.utility';
-import type { WatchdogAlertSummary } from '../types/alerting.types';
+import { toApiAlert } from '../utilities/alert-record-mapper.utility';
 import type { WatchdogAlertStorePort, WatchdogDashboardReaderPort } from '../types/ports.types';
 import { authenticateLiveAdmin } from './authenticate-admin-request';
 import { HttpError } from './http-error';
@@ -32,7 +31,7 @@ export async function handleListAlerts(
   await authenticateLiveAdmin(authorizationHeader, sessions);
   const limit = parseListLimit(rawLimit);
   const documents = await store.listUnread(limit);
-  const body: WatchdogAlertSummary[] = documents.map(toAlertSummary);
+  const body = documents.map(toApiAlert);
   return { statusCode: 200, body };
 }
 
@@ -51,7 +50,7 @@ export async function handleAckAlert(
   if (updated === null) {
     throw new HttpError(404, 'WATCHDOG_ALERT_NOT_FOUND', 'Alert not found');
   }
-  return { statusCode: 200, body: toAlertSummary(updated) };
+  return { statusCode: 200, body: toApiAlert(updated) };
 }
 
 /** One dashboard domain's row of `GET /api/admin/watchdog/heartbeats` (bare array, no envelope). */

@@ -31,12 +31,14 @@ export class PathSweepDetector {
     if (!run) return null;
     // nginx stamps whole seconds, so a fast sweep spans zero.
     const seconds = Math.max(1, Math.ceil(run.spanMs / 1_000));
+    const evidence = toHttpEvidence(line);
     return {
       severity: 'suspicious',
       kind: 'path-sweep',
+      outcome: evidence.outcome,
       source: line.remoteAddr,
       summary: `"${line.remoteAddr}" asked for ${run.distinctPaths} different missing paths within ${seconds} second${seconds === 1 ? '' : 's'}`,
-      evidence: { ...toHttpEvidence(line), ...run },
+      evidence: { ...evidence, ...run },
     };
   }
 }

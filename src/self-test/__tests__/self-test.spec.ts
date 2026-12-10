@@ -163,3 +163,27 @@ describe('the self-probe event', () => {
     expect(events[0]?.rawEvidence['kind']).toBe('self-probe');
   });
 });
+
+describe('the self-test schedule', () => {
+  it('runs once at 60 s and again one interval later, never twice at once', async () => {
+    vi.useFakeTimers();
+    vi.resetModules();
+    const runs: number[] = [];
+    const startedAt = Date.now();
+    vi.doMock('../run-self-test', () => ({
+      runSelfTest: () => {
+        runs.push((Date.now() - startedAt) / 1000);
+        return Promise.resolve();
+      },
+    }));
+    vi.stubEnv('WATCHDOG_SELF_TEST_URL', 'https://nginx');
+    vi.stubEnv('WATCHDOG_SELF_TEST_INTERVAL_MS', '60000');
+    const { start } = await import('../index');
+    start();
+    await vi.advanceTimersByTimeAsync(180_000);
+    expect(runs).toEqual([60, 120, 180]);
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+    vi.doUnmock('../run-self-test');
+  });
+});

@@ -14,6 +14,8 @@ export interface ContainerWatcherConfig {
 
   /** Every compose service this watcher expects to see. Anything else is 'unknown-container'. */
   knownComposeServices: ReadonlySet<string>;
+  /** Names in front of a service in a container name (`<prefix>-<service>-1`), your compose projects. */
+  projectPrefixes: readonly string[];
   /** Our own backend images (root-process and image-origin checks apply only here). */
   backendComposeServices: ReadonlySet<string>;
   /** Backend services allowed to run as root (their entrypoints drop privileges themselves). */
@@ -61,6 +63,7 @@ export function loadContainerWatcherConfig(): ContainerWatcherConfig {
       ...DEFAULT_KNOWN_COMPOSE_SERVICES,
       ...envList('WATCHDOG_EXTRA_KNOWN_CONTAINERS', []),
     ]),
+    projectPrefixes: envList('WATCHDOG_CONTAINER_PROJECT_PREFIXES', []),
     backendComposeServices: new Set([
       ...DEFAULT_BACKEND_COMPOSE_SERVICES,
       ...envList('WATCHDOG_BACKEND_CONTAINERS', []),

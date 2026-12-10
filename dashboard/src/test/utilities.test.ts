@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { outcomeTiles, selfTestStatus, toNewSuppression, watcherRows } from '../lib/domain';
-import { banCheckCommand, exportFilename, logSearchCommand } from '../lib/format';
+import { bareAddress, banCheckCommand, exportFilename, logSearchCommand } from '../lib/format';
 import { buildQueryString } from '../lib/query-string';
 import {
   parseTableState,
@@ -108,5 +108,18 @@ describe('untrusted text', () => {
     expect(banCheckCommand(hostile)).toBe('sudo fail2ban-client status');
     expect(logSearchCommand(hostile)).toBeNull();
     expect(logSearchCommand('192.0.2.7')).toContain("'192.0.2.7'");
+  });
+});
+
+describe('a prefixed source', () => {
+  it('is read as the address after ip:', () => {
+    expect(bareAddress('ip:192.0.2.77')).toBe('192.0.2.77');
+    expect(banCheckCommand('ip:192.0.2.77')).toBe("sudo fail2ban-client banned '192.0.2.77'");
+    expect(logSearchCommand('ip:2001:db8::7')).toContain("'2001:db8::7'");
+  });
+
+  it('never lets other text into a command', () => {
+    expect(banCheckCommand("ip:1.2.3.4'; rm -rf /")).toBe('sudo fail2ban-client status');
+    expect(logSearchCommand('ip:web')).toBeNull();
   });
 });

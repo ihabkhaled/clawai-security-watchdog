@@ -1,10 +1,12 @@
-import { isNoise, noiseLine } from './report-text';
+import { addressLabel, isNoise, noiseLine, openFor } from './report-text';
 import { safeText } from './safe-text';
 import type { WatchdogAlertSummary } from '../alerting/types/alerting.types';
 import type { NotifyReport } from './notify.types';
 
 const MAX_ALERTS = 20;
 const MAX_REPORT_LINES = 80;
+/** Entries written into a digest's chat text. */
+const TOP_ITEMS = 5;
 
 function optionalText(value: string | null | undefined, max: number): string | null {
   return value === null || value === undefined ? null : safeText(value, max);
@@ -35,14 +37,26 @@ export function alertPayload(
   alert: WatchdogAlertSummary,
   dashboardUrl: string,
 ): Record<string, unknown> {
-  const lead = type === 'reminder' ? 'Still unacknowledged' : 'Watchdog alert';
+  const lead =
+    type === 'reminder'
+      ? `Still unacknowledged after ${openFor(alert, new Date())}`
+      : 'Watchdog alert';
   const served = alert.outcome === 'served' ? ' ATTACK SERVED.' : '';
+  const address = addressLabel(alert);
+  const from = address === null ? '' : ` From ${address}:`;
   return {
     type,
-    text: chatText(`${lead}:${served} ${safeText(alert.explanation, 300)}`),
+    text: chatText(
+      `${lead}:${served}${from} ${safeText(alert.explanation, 300)} | Dashboard: ${dashboardUrl}`,
+    ),
     alert: alertFields(alert),
     dashboardUrl,
   };
+}
+
+function digestItem(alert: WatchdogAlertSummary): string {
+  const served = alert.outcome === 'served' ? 'SERVED ' : '';
+  return `- ${served}${addressLabel(alert) ?? 'unknown address'}: ${safeText(alert.explanation, 150)}`;
 }
 
 export function digestPayload(
@@ -52,10 +66,22 @@ export function digestPayload(
 ): Record<string, unknown> {
   const listed = alerts.filter((alert) => !isNoise(alert));
   const noise = noiseLine(alerts);
+  const top = [...listed]
+    .sort((a, b) => Number(b.outcome === 'served') - Number(a.outcome === 'served'))
+    .slice(0, TOP_ITEMS);
+  const rest = listed.length - top.length;
   return {
     type: 'digest',
     text: chatText(
-      [lead ?? `${alerts.length} low-severity findings`, noise].filter(Boolean).join('\n'),
+      [
+        lead ?? `${alerts.length} findings`,
+        noise,
+        ...top.map(digestItem),
+        rest > 0 ? `${rest} more on the dashboard.` : null,
+        `Dashboard: ${dashboardUrl}`,
+      ]
+        .filter(Boolean)
+        .join('\n'),
     ),
     total: alerts.length,
     noise,
@@ -68,7 +94,13 @@ export function digestPayload(
 export function reportPayload(report: NotifyReport, dashboardUrl: string): Record<string, unknown> {
   return {
     type: 'report',
-    text: chatText([report.subject, ...report.lines.slice(0, MAX_REPORT_LINES)].join('\n')),
+    text: chatText(
+      [
+        report.subject,
+        ...report.lines.slice(0, MAX_REPORT_LINES),
+        `Dashboard: ${dashboardUrl}`,
+      ].join('\n'),
+    ),
     dashboardUrl,
   };
 }

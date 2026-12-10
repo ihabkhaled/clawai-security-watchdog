@@ -36,7 +36,16 @@ export function sendHttps(options: RequestOptions, body: string): Promise<number
         resolve(response.statusCode ?? 0);
       },
     );
-    outgoing.on('error', reject);
+    outgoing.on('error', (error: Error) => {
+      const timedOut = error.name === 'AbortError' || error.name === 'TimeoutError';
+      reject(
+        timedOut
+          ? new Error(
+              `webhook not delivered: no answer within ${WEBHOOK_TIMEOUT_MS / 1000} seconds`,
+            )
+          : error,
+      );
+    });
     outgoing.end(body);
   });
 }
@@ -93,6 +102,10 @@ export async function postWebhook(
     body,
   );
   if (status < 200 || status >= 300) {
-    throw new Error(`webhook answered ${status}; redirects are not followed`);
+    const hint =
+      status >= 300 && status < 400
+        ? ' (a redirect, which is not followed: set the final URL)'
+        : '';
+    throw new Error(`webhook not delivered: the server answered HTTP ${status}${hint}`);
   }
 }

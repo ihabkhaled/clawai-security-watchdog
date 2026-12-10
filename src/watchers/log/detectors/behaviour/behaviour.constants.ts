@@ -21,5 +21,4 @@ export const METHOD_ANOMALY_REPEAT_MS = 10 * 60_000;
 /** This many rejected, unlogged requests from one address within the window above are reported. */
 export const REJECTED_REQUEST_THRESHOLD = 3;
 
-export const LOGIN_PATH = '/api/v1/auth/login';
 export const API_PREFIX = '/api/';

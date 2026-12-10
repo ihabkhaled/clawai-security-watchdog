@@ -183,7 +183,7 @@ export interface ActionsQuery {
   pageSize: number;
 }
 
-export type AlertSearchItem = Omit<WatchdogAlertSummary, 'kind'> & {
+export type AlertSearchItem = Omit<WatchdogAlertSummary, 'kind' | 'recommendedAction'> & {
   verdict: Verdict;
   kind: string | null;
 };

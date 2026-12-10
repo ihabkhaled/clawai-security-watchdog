@@ -1,3 +1,5 @@
+/* eslint-disable no-control-regex -- U+0001 is the separator `matchableText` puts between the two forms of a text. */
+import { FILE_PARAMETERS } from './file-parameters';
 import { KNOWN_CVE_PATHS } from './known-cve-paths.constants';
 import type { RequestPart, SignatureFamily } from './signature.types';
 
@@ -19,14 +21,47 @@ export const SYSTEM_FILE_PATTERNS: readonly RegExp[] = [
   /\/@fs\//,
 ];
 
+/** A file-like parameter pointed straight at a file of the server. */
+// eslint-disable-next-line security/detect-non-literal-regexp -- built from constants only.
+const FILE_PARAMETER_READ = new RegExp(
+  `[?&](?:${FILE_PARAMETERS.join('|')})=(?:file:/{1,3}|[a-z]:/|/)(?:etc/(?:hosts|group|issue|hostname)\\b|proc/(?:self|\\d{1,7})/[a-z]{1,10}|var/run/secrets/|root/|windows/|winnt/|home/[^&\\s]{0,60}/\\.ssh/)`,
+);
+
+/** Parameters whose value the server may fetch. OAuth `redirect_uri` is not one. */
+const FETCHED_PARAMETERS =
+  'url|uri|src|source|target|dest|proxy|fetch|image|img|link|feed|host|load|callback|webhook|webhook_url|callback_url|endpoint';
+/** Hosts only the server can reach: loopback, private ranges, a numeric IP, a container name. */
+const INTERNAL_HOSTS = String.raw`localhost\b|127\.|0\.0\.0\.0|\[::|10\.\d|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.|\d{8,10}(?![\d.])|0x[0-9a-f]{8}\b|(?:redis|postgres|mongo|mongodb|rabbitmq|ollama|clamav)(?::\d|/)`;
+// eslint-disable-next-line security/detect-non-literal-regexp -- built from constants only.
+const INTERNAL_FETCH = new RegExp(
+  `[?&](?:${FETCHED_PARAMETERS})=(?:https?|ftp)://(?:${INTERNAL_HOSTS})`,
+);
+
 export const SIGNATURE_FAMILIES: readonly SignatureFamily[] = [
   {
     category: 'sqli',
     name: 'SQL-injection',
     parts: EVERY_PART,
     patterns: [
-      /\bunion\b[\s\S]{0,40}\bselect\b/,
-      /\bor\b\s{1,10}['"]?1['"]?\s{0,10}=\s{0,10}['"]?1/,
+      // Only SQL glue between the two words: "union membership, how to select" is English.
+      // eslint-disable-next-line security/detect-unsafe-regex -- every repetition is bounded; the spec times it.
+      /\bunion(?:\s|\(|\)|\/\*[^*]{0,20}\*\/|all\b|distinct\b){1,12}select\b/,
+      // MySQL runs what is inside a versioned comment.
+      /\/\*!\d{0,6}\s{0,5}(?:union|select|order|and|or)\b/,
+      // `or 1=1`, unless ordinary words go on after it ("or 1 = 1 pizza").
+      /\bor\b\s{1,10}['"]?1['"]?\s{0,10}=\s{0,10}['"]?1(?!\d)(?!['"]?\s{1,10}(?!(?:and|or|union|limit|order)\b)[a-z])/,
+      /\bor\s{1,10}(\d{1,6})\s{0,10}=\s{0,10}\1\s{0,10}(?:--|#|\/\*)/,
+      // A quote closed to compare two equal strings: ' or 'a'='a
+      /['"]\s{0,10}(?:or|and)\s{1,10}(['"])(\w{0,20})\1\s{0,10}=\s{0,10}\1\2/,
+      // A value cut off by a quote and a comment: admin'--
+      /=[\w@.]{0,40}'\s{0,3}(?:--|#)(?=[\s&\u0001-]|$)/,
+      /\border\s{1,10}by\s{1,10}\d{1,4}\s{0,10}(?:--|#|\/\*)/,
+      /(?:;|\|\||'|\bselect|\band|\bor)\s{0,10}pg_sleep\s{0,3}\(/,
+      /\bwaitfor\s{1,10}delay\s{0,10}'/,
+      /\b(?:extractvalue|updatexml)\s{0,3}\(\s{0,3}\w{1,10}\s{0,3},/,
+      /\(\s{0,5}select\s{1,10}(?:@@\w{1,30}|(?:version|user|database|current_user|current_database)\s{0,3}\()/,
+      /;\s{0,10}truncate\s{1,10}table\b/,
+      /;\s{0,10}delete\s{1,10}from\s{1,10}[\w.`]{1,60}\s{0,10}(?:;|--|#|where\b|&|\u0001|$)/,
       /\bsleep\(\s{0,10}\d{1,10}\s{0,10}\)/,
       /'\s{0,10}(?:or|and)\s{0,10}'?1'?\s{0,10}=\s{0,10}'?1/,
       /;\s{0,10}drop\s{1,10}table/,
@@ -53,16 +88,31 @@ export const SIGNATURE_FAMILIES: readonly SignatureFamily[] = [
     category: 'xss',
     name: 'XSS',
     parts: EVERY_PART,
-    patterns: [/<script\b/, /<img\b[^<>]{0,200}onerror/],
-    weakPatterns: [/javascript:/, /\bon(?:error|load|mouseover)\s{0,10}=/, /document\.cookie/],
+    patterns: [
+      /<script\b/,
+      /<img\b[^<>]{0,200}onerror/,
+      // Any tag with an event handler that runs something.
+      /<[a-z]{1,15}\b[^<>]{0,200}[\s/'"]on(?:pageshow|toggle|focus|animationstart|pointerenter|begin|start)\s{0,5}=/,
+      /<iframe\b[^<>]{0,200}\bsrcdoc\s{0,5}=/,
+      /<(?:object|embed)\b[^<>]{0,200}\b(?:data|src)\s{0,5}=\s{0,5}['"]?data:text\/html/,
+      // `<script` spelled as an HTML entity.
+      /&#(?:0{0,5}60|x0{0,5}3c);?\s{0,3}(?:script|img|svg|iframe)\b/,
+    ],
+    weakPatterns: [
+      // Code after the colon: "javascript: the good parts" is a book.
+      /javascript:\s{0,5}(?:\/\/|[\w$.[\]'"]{0,60}\s{0,3}[(=`])/,
+      /\bon(?:error|load|mouseover)\s{0,10}=/,
+      /\bon(?:pageshow|toggle|focus)\s{0,10}=\s{0,10}['"]?[\w.]{1,40}[(`]/,
+      /document\.cookie/,
+    ],
   },
   {
     category: 'path-traversal',
     name: 'Path-traversal',
     parts: EVERY_PART,
     patterns: [
-      // Two or more `../`, next to each other or with names between them.
-      /\.\.\/[!-~]{0,80}?\.\.\//,
+      // Three `../` in a row climbs further than any import a developer would search for.
+      /(?:\.\.\/){3}/,
       // One `../` aimed at something worth stealing.
       /\.\.\/(?:\.(?:env|git|ssh|aws|kube|docker|npmrc|htaccess|htpasswd|bash_history)\b|(?:etc|proc|root|windows|winnt)\/|(?:boot\.ini|web\.config|wp-config|id_rsa)\b)/,
       // Encoded twice, or with the dots encoded: nothing ordinary writes it that way.
@@ -70,9 +120,14 @@ export const SIGNATURE_FAMILIES: readonly SignatureFamily[] = [
       /%(?:25){0,2}2e%(?:25){0,2}2e(?:\/|%(?:25){0,2}(?:2f|5c))/,
       /%c0%a[ef]|%c1%9c/,
       ...SYSTEM_FILE_PATTERNS,
+      FILE_PARAMETER_READ,
+      /[?&](?:file|filename|filepath|path)=[^&\s]{0,120}\bid_(?:rsa|ed25519|ecdsa)\b/,
     ],
+    // Two or more `../`, next to each other or with names between them.
+    outsideSearchPatterns: [/\.\.\/[!-~]{0,80}?\.\.\//],
     // A single `..%2f` is how a browser sends a search for "../docs", so it counts only in the path.
-    pathPatterns: [/\.\.%(?:2f|5c)/],
+    // `..;/` is how a Java server is tricked into reading `../`.
+    pathPatterns: [/\.\.%(?:2f|5c)/, /\.\.;\//],
   },
   {
     category: 'command-injection',
@@ -84,10 +139,21 @@ export const SIGNATURE_FAMILIES: readonly SignatureFamily[] = [
       /;\s{0,5}id\s{0,5}(?:;|\||&|$)/,
       /(?:\$\(|`)\s{0,5}(?:id|whoami|uname|cat|wget|curl|sleep|ping)\b[^)`]{0,80}(?:\)|`)/,
       /\$\{ifs\}|\$ifs\$/,
-      /\/bin\/(?:ba|da|z)?sh\b/,
+      // A shell that is being run, not one a person mentions ("/bin/sh not found").
+      /(?:[;|&`=]|\$\()\s{0,5}\/bin\/(?:ba|da|z)?sh\b/,
+      /\/bin\/(?:ba|da|z)?sh\s{1,5}-[ci]\b/,
+      /\d\s{0,3}\|\s{0,3}id\s{0,3}(?:;|&|\u0001|$)/,
+      // A new line, then a command.
+      /\n[ \t]{0,3}(?:(?:id|whoami)[ \t]{0,3}(?:;|&|\u0001|$)|cat[ \t]{1,5}\/|ls[ \t]{1,5}-[a-z]|uname[ \t]{1,5}-)/,
+      /(?:;|\||&&)\s{0,5}(?:ls\s{1,5}-[al]{1,4}|sleep\s{1,5}\d{1,4})\s{0,3}(?:;|\||&|#|\u0001|$)/,
+      /(?:;|\||&&)\s{0,5}(?:busybox\s{1,5}(?:nc|sh|wget|telnet)\b|(?:python[23]?|perl|ruby|php|node)\s{1,5}-[cer]\b)/,
+      /\bbase64\s{1,5}(?:-d|--decode)\s{0,5}\|\s{0,5}(?:ba)?sh\b/,
+      /=[\d.]{0,40};\s{0,3}env\s{0,3}(?:;|\||&|\u0001|$)/,
+      /[?&](?:cmd|command|exec)=\s{0,3}(?:cat\s{1,5}\/|(?:id|whoami)(?:&|\u0001|$))/,
       // Shellshock.
       /\(\)\s{0,3}\{\s{0,3}:\s{0,3};\s{0,3}\}\s{0,3};/,
     ],
+    pathPatterns: [/\/bin\/(?:ba|da|z)?sh\b/],
   },
   {
     category: 'ssrf',
@@ -100,8 +166,8 @@ export const SIGNATURE_FAMILIES: readonly SignatureFamily[] = [
       /:\/\/(?:2852039166|0xa9fea9fe)\b/,
       /\b(?:gopher|dict):\/\//,
       /\bfile:\/\/\//,
-      // An internal host, only in a parameter that names something to fetch. OAuth `redirect_uri` is not one.
-      /[?&](?:url|uri|src|source|target|dest|proxy|fetch|image|img|link|feed|host|load)=(?:https?|ftp):\/\/(?:localhost\b|127\.|0\.0\.0\.0|\[::|10\.\d|192\.168\.)/,
+      // An internal host, only in a parameter that names something to fetch.
+      INTERNAL_FETCH,
     ],
   },
   {
@@ -112,7 +178,8 @@ export const SIGNATURE_FAMILIES: readonly SignatureFamily[] = [
       /\$\{\s{0,5}jndi\s{0,5}:/,
       // The usual ways of hiding the word `jndi`.
       /\$\{\s{0,5}(?:lower|upper)\s{0,5}:/,
-      /\$\{[^{}$]{0,20}:-[a-z$:/]/,
+      // A one-letter default, or a nested lookup. `${VAR:-default}` is shell.
+      /\$\{[^{}$]{0,20}:-(?:[a-z$:/]\}|\$\{)/,
       /\$\{\$\{/,
     ],
   },
@@ -125,6 +192,8 @@ export const SIGNATURE_FAMILIES: readonly SignatureFamily[] = [
       /\{\{[^{}]{0,80}(?:__class__|__globals__|__builtins__|constructor\.constructor|request\.application|self\._)/,
       /__class__\.__(?:mro|base|bases|subclasses)__/,
       /freemarker\.template\.utility|java\.lang\.runtime/,
+      // Spring4Shell.
+      /\bclass\.module\.classloader\b/,
     ],
   },
   {

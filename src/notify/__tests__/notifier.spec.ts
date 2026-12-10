@@ -87,8 +87,32 @@ describe('WatchdogNotifier', () => {
     const payload = JSON.parse(body) as { text: string; alert: Record<string, string> };
     expect(payload.text).toContain('ATTACK SERVED');
     expect(payload.text).not.toMatch(/[\r\n]/);
+    expect(payload.text).toContain('From xxx');
+    expect(payload.text).toContain('Dashboard: http');
     expect(payload.alert['source']?.length).toBeLessThan(110);
     expect(Object.keys(payload.alert)).not.toContain('acknowledgedByUserId');
+  });
+
+  it('writes the top entries, served first, and the dashboard link into the digest text', async () => {
+    enableWebhook();
+    const post = vi.fn().mockResolvedValue(undefined);
+    const many = Array.from({ length: 8 }, (_, i) =>
+      alert({ severity: 'low', source: `192.0.2.${i}`, ...(i === 7 ? { outcome: 'served' } : {}) }),
+    );
+    await new WatchdogNotifier(email(false), post).sendDigest(many, 'lead');
+    const { text } = JSON.parse(String(post.mock.calls[0]?.[1])) as { text: string };
+    expect(text.split('\n')[1]).toContain('SERVED 192.0.2.7');
+    expect(text).toContain('3 more on the dashboard.');
+    expect(text).toContain('Dashboard: http');
+  });
+
+  it('says how long a reminded alert has been open', async () => {
+    enableWebhook();
+    const post = vi.fn().mockResolvedValue(undefined);
+    const createdAt = new Date(Date.now() - 125 * 60_000);
+    await new WatchdogNotifier(email(false), post).sendReminder(alert({ createdAt }));
+    const { text } = JSON.parse(String(post.mock.calls[0]?.[1])) as { text: string };
+    expect(text).toContain('Still unacknowledged after 2 h 5 min');
   });
 
   it('caps the alerts listed in a webhook digest', async () => {

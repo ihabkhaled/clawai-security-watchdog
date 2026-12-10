@@ -151,6 +151,20 @@ describe('sendHttps', () => {
     expect(request.mock.calls[0]?.[0]).toHaveProperty('signal');
   });
 
+  it('says plainly that nothing answered in time', async () => {
+    request.mockImplementation(() => {
+      const outgoing = Object.assign(new EventEmitter(), {
+        end: () =>
+          outgoing.emit(
+            'error',
+            Object.assign(new Error('The operation was aborted'), { name: 'AbortError' }),
+          ),
+      });
+      return outgoing;
+    });
+    await expect(sendHttps({ host: PUBLIC }, '{}')).rejects.toThrow('no answer within 10 seconds');
+  });
+
   it('rejects when the request fails', async () => {
     request.mockImplementation(() => {
       const outgoing = Object.assign(new EventEmitter(), {

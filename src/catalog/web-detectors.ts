@@ -42,7 +42,7 @@ export const WEB_DETECTORS: Readonly<Record<string, DetectorCatalogEntry>> = {
     watcher: 'log',
     title: 'A sign-in worked right after an attack',
     meaning:
-      'One address failed to sign in 5 times, or sent attack text, and then signed in successfully within 15 minutes.',
+      'One address failed to sign in 10 times, or attacked, and then signed in successfully within 15 minutes. Attack text that only sat in a search or query of an answered request does not count.',
     falsePositives:
       'A real user who forgot their password and then remembered it. Many people behind one shared office address.',
     check:
@@ -50,13 +50,25 @@ export const WEB_DETECTORS: Readonly<Record<string, DetectorCatalogEntry>> = {
     escalate:
       'When the owner did not do it, or the account is an administrator. Sign the account out everywhere and have the password changed.',
   },
+  'login-failure-flood': {
+    watcher: 'log',
+    title: 'Many failed sign-ins from one address',
+    meaning:
+      'One address collected 50 refused or rate-limited sign-ins within 15 minutes. Someone is guessing passwords. It is reported once an hour per address.',
+    falsePositives:
+      'A program of yours that keeps retrying with an old password. A very large office behind one shared address.',
+    check:
+      'See whether the same address ever signed in successfully, and whether the automatic ban caught it.',
+    escalate:
+      'When it keeps going after a ban, or a sign-in from that address succeeds. Block the address and check the accounts.',
+  },
   'success-after-attack': {
     watcher: 'log',
     title: 'A sensitive request worked right after an attack',
     meaning:
-      'An address that attacked in the last 15 minutes (attack text, a scanner path, a path sweep or an unusual request) then got a success answer on an admin route, a data export or the sign-in route. A sign-in after attack text is reported as credential-attack-succeeded instead.',
+      'An address that attacked in the last 15 minutes (attack text in the path or confirmed, a scanner path, a path sweep or an unusual request) then got a success answer on an admin route, a data export or the sign-in route. A sign-in after attack text is reported as credential-attack-succeeded instead.',
     falsePositives:
-      'A staff member whose own search text looked like an attack. Many people behind one shared address, one of them scanning.',
+      'Many people behind one shared address, one of them scanning. A broken page that asks for many missing files.',
     check:
       'Find which account made the successful request, and what else that address did. Ask the owner whether it was them.',
     escalate:

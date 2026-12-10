@@ -20,7 +20,8 @@ export interface VerifiedJwt {
 
 /**
  * Verifies a JWT: HS256 only, signature, expiry, and the issuer and audience when configured.
- * A token without a `sub` is refused. Throws `jwt.JsonWebTokenError` on anything invalid.
+ * A token without a `sub` or without a numeric `exp` is refused: `jsonwebtoken` only checks an
+ * expiry that is there. Throws `jwt.JsonWebTokenError` on anything invalid.
  */
 export function verifyAdminJwt(token: string, config: JwtAuthConfig): VerifiedJwt {
   const decoded = jwt.verify(token, config.secret, {
@@ -30,6 +31,9 @@ export function verifyAdminJwt(token: string, config: JwtAuthConfig): VerifiedJw
   });
   if (typeof decoded !== 'object' || typeof decoded.sub !== 'string' || decoded.sub === '') {
     throw new jwt.JsonWebTokenError('The token has no subject');
+  }
+  if (typeof decoded.exp !== 'number') {
+    throw new jwt.JsonWebTokenError('The token has no expiry');
   }
   const claims = decoded as Record<string, unknown>;
   const role = claims[config.roleClaim];

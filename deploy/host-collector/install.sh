@@ -10,10 +10,24 @@ OUT=/var/lib/security-watchdog/host
 SCRIPT=security-watchdog-collector.py
 UNIT=security-watchdog-collector.service
 
+# `ss` lives in /usr/sbin, which is not on every user's PATH.
+have() { command -v "$1" > /dev/null || [ -x "/usr/sbin/$1" ] || [ -x "/sbin/$1" ]; }
+
+# The tool a snapshot file needs; empty when it needs none.
+tool_for() {
+  case "$1" in
+    docker.json) echo docker ;;
+    network.json) echo ss ;;
+    fail2ban.json) echo fail2ban-client ;;
+  esac
+}
+
 verify() {
   systemctl is-active --quiet "$UNIT" || { echo "FAIL: $UNIT is not active" >&2; return 1; }
-  local file age bad=0
+  local file age tool bad=0
   for file in docker.json network.json fail2ban.json host.json collector.json; do
+    tool="$(tool_for "$file")"
+    if [ -n "$tool" ] && ! have "$tool"; then echo "skipped: $file ($tool is not installed)"; continue; fi
     if [ ! -f "$OUT/$file" ]; then echo "FAIL: $OUT/$file missing" >&2; bad=1; continue; fi
     age=$(( $(date +%s) - $(stat -c %Y "$OUT/$file") ))
     if [ "$age" -gt 120 ]; then echo "FAIL: $file is ${age}s old" >&2; bad=1; fi
@@ -36,7 +50,7 @@ if [ "${1:-}" = "--check" ]; then verify; exit $?; fi
 command -v python3 > /dev/null || { echo "python3 is required" >&2; exit 1; }
 command -v systemctl > /dev/null || { echo "systemd is required" >&2; exit 1; }
 for tool in docker ss fail2ban-client; do
-  command -v "$tool" > /dev/null || echo "WARN: $tool not found; that part of the snapshot will be missing" >&2
+  have "$tool" || echo "WARN: $tool not found; that part of the snapshot will be missing" >&2
 done
 
 # The unit runs a root-owned copy, so nobody who can write the checkout can run code as root.

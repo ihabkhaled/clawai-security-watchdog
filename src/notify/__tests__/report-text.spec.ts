@@ -94,6 +94,15 @@ describe('weeklyReport', () => {
     expect(text).toContain('Open alerts: 4 (1 high)');
   });
 
+  it('names detector ids in words among the attack families', () => {
+    const lines = weeklyReport(
+      periodStats({ topFamilies: [{ name: 'self-probe+nope', count: 2 }] }),
+      periodStats(),
+      { open: 0, openHigh: 0 },
+    ).lines;
+    expect(lines).toContain('- The watchdog tested itself + nope: 2');
+  });
+
   it('redacts secrets and escapes markup in the email', () => {
     expect(text).not.toContain('hunter2');
     const html = renderReportEmail(report, 'https://example.test').html;

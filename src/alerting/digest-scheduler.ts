@@ -3,15 +3,19 @@ import { MongoNotifyStore } from '../notify/mongo-notify-store';
 import { WatchdogNotifier } from '../notify/notifier';
 import { isQuietAt } from '../notify/quiet-hours';
 import { headline } from '../notify/report-text';
+import { MongoSendOutbox, queueRetry } from '../notify/send-outbox';
 import { logger } from '../shared/logger';
 import { getDigestIntervalMs, getQuietHours } from './config';
 import { WatchdogAlertStore } from './mongo/watchdog-alert-store';
 import { toAlertSummary } from './utilities/alert-record-mapper.utility';
 import type { WatchdogAlertSummary } from './types/alerting.types';
-import type { NotifyStorePort } from '../notify/notify.types';
+import type { NotifyStorePort, SendOutboxPort } from '../notify/notify.types';
 import type { WatchdogAlertStorePort } from './types/ports.types';
 
 const TICK_MS = 5 * 60 * 1000;
+/** A served request sends the digest early at most this often: one is easy to produce every tick. */
+const EARLY_FLUSH_MIN_GAP_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
 const TOTALS_UNREADABLE = 'The attack totals could not be read. Check the dashboard.';
 
 export interface DigestSender {
@@ -21,8 +25,8 @@ export interface DigestSender {
 /**
  * Batches every PENDING low-severity alert into one digest, once per
  * `WATCHDOG_ALERT_DIGEST_INTERVAL_MS` (default 1 day) and not during quiet hours. A served request
- * waiting in the batch sends it at the next tick, quiet hours or not. Never sends more than one
- * message per channel per run, however many alerts it covers.
+ * waiting in the batch sends it at the next tick, quiet hours or not, but at most once an hour.
+ * Never sends more than one message per channel per run, however many alerts it covers.
  */
 export class DigestScheduler {
   private timer: ReturnType<typeof setInterval> | null = null;
@@ -31,6 +35,7 @@ export class DigestScheduler {
     private readonly store: WatchdogAlertStorePort = new WatchdogAlertStore(),
     private readonly sender: DigestSender = new WatchdogNotifier(),
     private readonly notifyStore: NotifyStorePort = new MongoNotifyStore(),
+    private readonly outbox: SendOutboxPort = new MongoSendOutbox(),
   ) {}
 
   start(): void {
@@ -59,21 +64,27 @@ export class DigestScheduler {
     if (last === null) {
       await this.notifyStore.setLastSent('digest', now);
     }
+    const early = await this.notifyStore.getLastSent('digest-early');
+    // What the totals cover: everything since a digest last went out, early or not.
+    const since = early !== null && (last === null || early > last) ? early : (last ?? undefined);
     const due =
       last !== null &&
       now.getTime() - last.getTime() >= getDigestIntervalMs() &&
       !isQuietAt(now, getQuietHours());
     if (due) {
       await this.notifyStore.setLastSent('digest', now);
-      return this.runOnce(now);
+      return this.runOnce(now, since);
     }
-    return (await this.notifyStore.hasPendingServedAlert()) ? this.runOnce(now) : 0;
+    if (early !== null && now.getTime() - early.getTime() < EARLY_FLUSH_MIN_GAP_MS) return 0;
+    if (!(await this.notifyStore.hasPendingServedAlert())) return 0;
+    await this.notifyStore.setLastSent('digest-early', now);
+    return this.runOnce(now, since);
   }
 
   /** Runs one digest sweep. Returns the number of alerts included (0 when there was nothing
    *  pending). Exposed directly so tests and an on-demand admin trigger do not have to wait on
    *  the timer. */
-  async runOnce(now: Date = new Date()): Promise<number> {
+  async runOnce(now: Date = new Date(), since?: Date): Promise<number> {
     logger.debug('DigestScheduler.runOnce: checking for pending low-severity alerts');
     const digestBatchId = randomUUID();
     const claimed = await this.store.claimLowSeverityDigestBatch(digestBatchId);
@@ -82,32 +93,39 @@ export class DigestScheduler {
       return 0;
     }
     const summaries = claimed.map(toAlertSummary);
+    const lead = await this.lead(now, since);
+    let sent: boolean;
     try {
-      const sent = await this.sender.sendDigest(summaries, await this.lead(now));
-      await this.store.markDigestSent(digestBatchId, sent);
-      logger.info(
-        { digestBatchId, count: claimed.length, sent },
-        'DigestScheduler.runOnce: digest done',
-      );
+      sent = await this.sender.sendDigest(summaries, lead);
     } catch (error) {
-      // Left in 'digesting' deliberately: the batch stays visible/ack-able on the dashboard
-      // either way, and retrying with a fresh batch id would risk a second email for the same
-      // alerts if the first send actually succeeded but the confirmation was lost. An operator
-      // scanning stuck 'digesting' rows (via the error below) is the recovery path.
       logger.error(
         { digestBatchId, error: (error as Error).message },
         'DigestScheduler.runOnce: digest send failed',
       );
-      throw error;
+      // The batch stays `digesting` until a retry succeeds or the last one is given up.
+      const message = { type: 'digest', alerts: summaries, lead, batchId: digestBatchId } as const;
+      if (!(await queueRetry(this.outbox, message, 1, now))) {
+        await this.store.markDigestSent(digestBatchId, false);
+      }
+      return claimed.length;
     }
+    await this.store.markDigestSent(digestBatchId, sent);
+    logger.info(
+      { digestBatchId, count: claimed.length, sent },
+      'DigestScheduler.runOnce: digest done',
+    );
     return claimed.length;
   }
 
-  /** The one-sentence summary of the last day. A failed read says so; it never reads as quiet. */
-  private async lead(now: Date): Promise<string> {
+  /**
+   * The one-sentence summary since the last digest (the last day when there was none), saying which.
+   * A failed read says so; it never reads as quiet.
+   */
+  private async lead(now: Date, since?: Date): Promise<string> {
     try {
-      const dayAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
-      return headline(await this.notifyStore.readPeriodStats(dayAgo, now));
+      const from = since ?? new Date(now.getTime() - DAY_MS);
+      const period = since === undefined ? 'In the last 24 hours' : 'Since the last digest';
+      return `${period}: ${headline(await this.notifyStore.readPeriodStats(from, now))}`;
     } catch (error) {
       logger.warn({ error: (error as Error).message }, 'DigestScheduler: totals unreadable');
       return TOTALS_UNREADABLE;

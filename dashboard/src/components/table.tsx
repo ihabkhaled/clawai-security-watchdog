@@ -81,7 +81,8 @@ const VALUE_LABELS: Partial<Record<FilterField, Readonly<Record<string, string>>
 
 function FacetFilter<T>({ table, field }: { table: Table<T>; field: FilterField }) {
   const selected = table.state.filters[field] ?? [];
-  const values = table.query.data?.facets[field] ?? [];
+  // The service counts rows without a value as ''. It cannot be filtered on, so it is not offered.
+  const values = (table.query.data?.facets[field] ?? []).filter((entry) => entry.value !== '');
   const options = [
     ...values,
     ...selected

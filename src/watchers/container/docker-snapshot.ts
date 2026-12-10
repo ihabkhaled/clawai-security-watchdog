@@ -31,18 +31,20 @@ export function isRootUser(user: string): boolean {
 }
 
 /**
- * Resolves the compose service from a container name: strips the replica suffix, then drops up
- * to two leading project segments until the rest is a known service. A name that never matches
- * resolves to itself, so the unknown-container detector can flag it.
+/**
+ * Resolves the compose service from a container name: strips the replica suffix and one of your own
+ * project prefixes (`WATCHDOG_CONTAINER_PROJECT_PREFIXES`). Any other leading text stays, so
+ * `x-mongodb` is not taken for `mongodb` and the unknown-container detector can flag it.
  */
-export function resolveComposeService(name: string, known: ReadonlySet<string>): string {
+export function resolveComposeService(
+  name: string,
+  known: ReadonlySet<string>,
+  projectPrefixes: readonly string[] = [],
+): string {
   const bare = name.replace(/^\//, '').replace(/-\d+$/, '');
-  const segments = bare.split('-');
-  for (let drop = 0; drop <= 2 && drop < segments.length; drop += 1) {
-    const candidate = segments.slice(drop).join('-');
-    if (known.has(candidate)) return candidate;
-  }
-  return bare;
+  if (known.has(bare)) return bare;
+  const prefix = projectPrefixes.find((entry) => bare.startsWith(`${entry}-`));
+  return prefix === undefined ? bare : bare.slice(prefix.length + 1) || bare;
 }
 
 /** Compose names a replacement container `<12 hex>_<name>` until it renames it. */
@@ -57,10 +59,17 @@ export function isRecreateTempName(name: string): boolean {
  * The service of one container. A recreate temp name counts as its service only while the container
  * is still `created`; any other `<hex>_...` name keeps its full name, so it stays unknown.
  */
-function serviceOf(name: string, state: ContainerState, known: ReadonlySet<string>): string {
-  if (!HEX_PREFIXED_NAME.test(name)) return resolveComposeService(name, known);
+function serviceOf(
+  name: string,
+  state: ContainerState,
+  known: ReadonlySet<string>,
+  projectPrefixes: readonly string[],
+): string {
+  if (!HEX_PREFIXED_NAME.test(name)) return resolveComposeService(name, known, projectPrefixes);
   const target = RECREATE_TEMP_NAME.exec(name)?.[1];
-  return state === 'created' && target !== undefined ? resolveComposeService(target, known) : name;
+  return state === 'created' && target !== undefined
+    ? resolveComposeService(target, known, projectPrefixes)
+    : name;
 }
 
 function parseMounts(value: unknown): ContainerMount[] {
@@ -85,6 +94,7 @@ function parsePorts(value: unknown): string[] {
 export function parseDockerSnapshot(
   data: Record<string, unknown>,
   knownServices: ReadonlySet<string>,
+  projectPrefixes: readonly string[] = [],
 ): ContainerSummary[] {
   return asArray(data['containers']).flatMap((entry): ContainerSummary[] => {
     if (!isRecord(entry)) return [];
@@ -98,7 +108,12 @@ export function parseDockerSnapshot(
       {
         id,
         name,
-        composeService: serviceOf(name, toState(asString(entry['state'])), knownServices),
+        composeService: serviceOf(
+          name,
+          toState(asString(entry['state'])),
+          knownServices,
+          projectPrefixes,
+        ),
         image: asString(entry['image'], 'unknown'),
         state: toState(asString(entry['state'])),
         status: asString(entry['status']),

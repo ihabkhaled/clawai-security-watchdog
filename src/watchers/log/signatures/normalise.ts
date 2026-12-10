@@ -6,6 +6,11 @@ export const MAX_MATCHED_LENGTH = 16_384;
 /** Separates the text as typed from its decoded form. Not whitespace, so no pattern reads across it by accident. */
 const FORM_SEPARATOR = '\u0001';
 
+/** The decoded half of a `matchableText` result. */
+export function normalisedHalf(matchable: string): string {
+  return matchable.slice(matchable.indexOf(FORM_SEPARATOR) + 1);
+}
+
 /** Overlong UTF-8 spellings of `.`, `/` and `\`, which a lax server decodes and a strict one does not. */
 const OVERLONG: readonly (readonly [RegExp, string])[] = [
   [/%c0%ae|%e0%80%ae/g, '.'],

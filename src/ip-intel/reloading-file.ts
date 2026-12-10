@@ -9,11 +9,12 @@ interface Loaded<T> {
 
 /**
  * A file parsed once and parsed again when its modification time or size changes. A missing,
- * oversized or unparseable file answers `null`; it never throws. The path is operator
+ * unreadable, oversized or unparseable file answers `null`; it never throws. A failed read is tried
+ * again on the next call. The path is operator
  * configuration, never request input.
  */
 export function createReloadingFile<T>(
-  parse: (text: string) => T | null,
+  parse: (text: string) => T | null | Promise<T | null>,
   maxBytes: number,
 ): (path: string | null) => Promise<T | null> {
   let loaded: Loaded<T> | null = null;
@@ -21,11 +22,13 @@ export function createReloadingFile<T>(
   const load = async (path: string): Promise<T | null> => {
     try {
       // eslint-disable-next-line security/detect-non-literal-fs-filename -- operator-configured path
-      const value = parse(await readFile(path, 'utf8'));
+      const value = await parse(await readFile(path, 'utf8'));
       if (value === null) logger.warn({ path }, 'watchdog ip-intel: file has no usable content');
       return value;
     } catch (error) {
       logger.warn({ path, error: String(error) }, 'watchdog ip-intel: file could not be read');
+      // A failed read is not remembered: the file may be fine on the next try, unchanged.
+      loaded = null;
       return null;
     }
   };

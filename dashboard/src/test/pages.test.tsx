@@ -133,6 +133,39 @@ describe('alerts', () => {
   });
 });
 
+describe('alert rows', () => {
+  const run = (family: string) => ({
+    ...alert,
+    kind: 'attack-signature',
+    source: 'ip:192.0.2.77',
+    campaign: {
+      family,
+      requests: 2,
+      paths: ['/a'],
+      sources: [],
+      sourceCount: 1,
+      startedAt: '2026-01-02T03:04:05.000Z',
+      lastAt: '2026-01-02T03:04:35.000Z',
+      noise: true,
+    },
+  });
+
+  it('links a prefixed source to its address page', async () => {
+    mockApi(() => json(page([run('vite-fs-read')])));
+    open('/alerts');
+    const link = await screen.findByRole('link', { name: '192.0.2.77' });
+    expect(link.getAttribute('href')).toBe('/addresses/192.0.2.77');
+    expect(screen.getByText('Probe family: vite-fs-read')).toBeTruthy();
+  });
+
+  it('does not call the alert kind a probe family', async () => {
+    mockApi(() => json(page([run('attack-signature')])));
+    open('/alerts');
+    await screen.findByText('Requests: 2');
+    expect(screen.queryByText(/Probe family/)).toBeNull();
+  });
+});
+
 describe('alert detail', () => {
   it('renders attacker text as text and posts a note', async () => {
     mockApi(({ url, method }) => {
@@ -214,5 +247,41 @@ describe('suppressions', () => {
     click('Yes, revoke');
     await screen.findByText('Rule revoked.');
     expect(calls.some((call) => call.url.endsWith('/suppressions/r1/revoke'))).toBe(true);
+  });
+});
+
+describe('an event with no kind', () => {
+  const event = {
+    id: 'e1',
+    detectedAt: '2026-01-02T03:04:05.000Z',
+    severity: 'low',
+    rawSeverity: 'info',
+    verdict: 'noise',
+    outcome: null,
+    domain: 'log',
+    source: '192.0.2.10',
+    kind: null,
+    summary: 'A line with no kind',
+    evidence: {},
+  };
+
+  it('is listed, and the kind filter offers no blank choice', async () => {
+    mockApi(() =>
+      json({
+        ...page([event]),
+        facets: {
+          kind: [
+            { value: '', count: 3 },
+            { value: 'path-sweep', count: 1 },
+          ],
+        },
+      }),
+    );
+    open('/events');
+
+    expect(await screen.findByText('A line with no kind')).toBeTruthy();
+    const filter = screen.getByText('Kind', { selector: 'summary' }).closest('details') as HTMLElement;
+    expect(within(filter).getAllByRole('checkbox')).toHaveLength(1);
+    expect(within(filter).getByText('path-sweep')).toBeTruthy();
   });
 });

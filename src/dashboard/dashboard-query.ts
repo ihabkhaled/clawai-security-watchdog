@@ -3,6 +3,7 @@ import type { MongoStage } from '../explorer/events-query';
 import type { InsightsWindow } from '../explorer/explorer.types';
 import { INSIGHTS_WINDOWS, insightsWindowStart } from '../explorer/insights';
 import { TAMPER_SOURCE } from '../explorer/severity.constants';
+import { ONE_PER_REQUEST_STAGE } from '../outcome/one-per-request';
 import type { TriageDocument } from '../triage/triage.types';
 import {
   ACK_SAMPLE_LIMIT,
@@ -36,7 +37,8 @@ function buildHttpAttackMatch(window: InsightsWindow, now: Date): Record<string,
 export function buildOutcomeTotalsPipeline(window: InsightsWindow, now: Date): MongoStage[] {
   return [
     { $match: buildHttpAttackMatch(window, now) },
-    { $group: { _id: '$rawEvidence.outcome', count: { $sum: 1 } } },
+    ONE_PER_REQUEST_STAGE,
+    { $group: { _id: '$outcome', count: { $sum: 1 } } },
     { $project: { _id: 0, outcome: '$_id', count: 1 } },
   ];
 }
@@ -44,9 +46,10 @@ export function buildOutcomeTotalsPipeline(window: InsightsWindow, now: Date): M
 export function buildTopAttackersPipeline(window: InsightsWindow, now: Date): MongoStage[] {
   return [
     { $match: { ...buildHttpAttackMatch(window, now), source: { $type: 'string', $ne: '' } } },
+    ONE_PER_REQUEST_STAGE,
     {
       $group: {
-        _id: { source: '$source', outcome: '$rawEvidence.outcome' },
+        _id: { source: '$source', outcome: '$outcome' },
         count: { $sum: 1 },
         lastSeenAt: { $max: '$detectedAt' },
       },
@@ -84,22 +87,18 @@ export function buildBanStatePipeline(sources: readonly string[]): MongoStage[] 
 /** Probe family name, else the first signature category, else the detector kind. */
 const FAMILY_EXPRESSION = {
   $ifNull: [
-    '$rawEvidence.evidence.probeFamily.name',
+    '$family',
     {
       $ifNull: [
         {
           $arrayElemAt: [
             {
-              $cond: [
-                { $isArray: ['$rawEvidence.evidence.categories'] },
-                '$rawEvidence.evidence.categories',
-                [],
-              ],
+              $cond: [{ $isArray: ['$categories'] }, '$categories', []],
             },
             0,
           ],
         },
-        { $ifNull: ['$rawEvidence.kind', 'unknown'] },
+        { $ifNull: ['$kind', 'unknown'] },
       ],
     },
   ],
@@ -112,6 +111,7 @@ export function buildFamiliesPipeline(window: InsightsWindow, now: Date): MongoS
   const at = { $dateFromString: { dateString: '$detectedAt', onError: start, onNull: start } };
   return [
     { $match: buildAttackMatch(window, now) },
+    ONE_PER_REQUEST_STAGE,
     {
       $group: {
         _id: {
@@ -131,6 +131,7 @@ export function buildHourOfDayPipeline(window: InsightsWindow, now: Date): Mongo
   const at = { $dateFromString: { dateString: '$detectedAt', onError: null, onNull: null } };
   return [
     { $match: buildAttackMatch(window, now) },
+    ONE_PER_REQUEST_STAGE,
     { $group: { _id: { $hour: at }, count: { $sum: 1 } } },
     { $project: { _id: 0, hour: '$_id', count: 1 } },
   ];

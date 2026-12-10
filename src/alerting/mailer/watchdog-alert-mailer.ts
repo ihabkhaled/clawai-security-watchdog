@@ -1,3 +1,4 @@
+import { openFor } from '../../notify/report-text';
 import { logger } from '../../shared/logger';
 import { createSmtpEmailTransport } from '../../shared/vendor/email/index';
 import { getEmailConfig, getDashboardUrl } from '../config';
@@ -25,8 +26,13 @@ export class WatchdogAlertMailer implements WatchdogAlertMailerPort {
 
   sendReminder(alert: WatchdogAlertSummary): Promise<boolean> {
     return this.send('reminder', () => {
-      const rendered = renderImmediateAlertEmail(alert, getDashboardUrl());
-      return { ...rendered, subject: `Still unacknowledged: ${rendered.subject}` };
+      const open = openFor(alert, new Date());
+      const rendered = renderImmediateAlertEmail(
+        alert,
+        getDashboardUrl(),
+        `Still unacknowledged. This alert has been open for ${open}.`,
+      );
+      return { ...rendered, subject: `Still unacknowledged after ${open}: ${rendered.subject}` };
     });
   }
 

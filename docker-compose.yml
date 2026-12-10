@@ -5,6 +5,7 @@
 #   open http://127.0.0.1:8080   (over an SSH tunnel from your own machine)
 #
 # Only the dashboard publishes a port, and only on 127.0.0.1. MongoDB and the admin API publish none.
+# Needs Docker Compose 2.24 or newer.
 name: security-watchdog
 
 x-logging: &logging
@@ -49,8 +50,9 @@ services:
     volumes:
       - watchdog-archive:/var/lib/watchdog/archive
       - ${HOST_NGINX_LOG_DIR:-/var/log/nginx}:/host/nginx-logs:ro
-      # A single-file mount goes stale when logrotate replaces the file: restart the watchdog from a
-      # logrotate postrotate hook. No auth log on this host: set HOST_AUTH_LOG=/dev/null.
+      # Only this one file. A single-file mount keeps the old file after logrotate replaces it, so
+      # recreate the watchdog from a logrotate postrotate line (INSTALL.md step 5, which also has the
+      # opt-in folder mount). No auth log on this host: set HOST_AUTH_LOG=/dev/null.
       - ${HOST_AUTH_LOG:-/var/log/auth.log}:/host/auth.log:ro
       # Written by deploy/host-collector. Empty = the network, host, container and fail2ban
       # watchers stay idle and say so.

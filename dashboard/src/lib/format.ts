@@ -36,6 +36,11 @@ export function formatEvidence(evidence: unknown): { text: string; truncated: bo
 
 const ADDRESS_CHARS = /^[0-9A-Fa-f:.]{3,45}$/;
 
+/** The rate detectors name a source `ip:192.0.2.1`; the address is the part after the prefix. */
+export function bareAddress(source: string): string {
+  return source.startsWith('ip:') ? source.slice(3) : source;
+}
+
 /** True for an IPv4 or IPv6 shaped source; a service or container name is not. */
 export function isIpAddress(value: string): boolean {
   return ADDRESS_CHARS.test(value) && (value.includes(':') || value.split('.').length === 4);
@@ -43,15 +48,15 @@ export function isIpAddress(value: string): boolean {
 
 /** Only an address goes into a shell command, so nothing can break out of the quotes. */
 export function banCheckCommand(source: string | null): string {
-  return source !== null && isIpAddress(source)
-    ? `sudo fail2ban-client banned '${source}'`
+  const address = bareAddress(source ?? '');
+  return isIpAddress(address)
+    ? `sudo fail2ban-client banned '${address}'`
     : 'sudo fail2ban-client status';
 }
 
 export function logSearchCommand(source: string | null): string | null {
-  return source !== null && isIpAddress(source)
-    ? `sudo grep -F -- '${source}' /var/log/nginx/access.log`
-    : null;
+  const address = bareAddress(source ?? '');
+  return isIpAddress(address) ? `sudo grep -F -- '${address}' /var/log/nginx/access.log` : null;
 }
 
 const over = (count: number, unit: string): string => `Over ${count} ${unit}${count === 1 ? '' : 's'}`;

@@ -10,6 +10,7 @@ import { SuccessAfterAttackDetector } from './success-after-attack.detector';
 
 /** What the other detectors already said about this line. */
 export interface LineSignals {
+  /** Attack text worth remembering the address for (`marksSource`), not just any match. */
   hasAttackSignature: boolean;
   /** `credential-attack-succeeded` fired: that success is not reported twice. */
   credentialReported: boolean;

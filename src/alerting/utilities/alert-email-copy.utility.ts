@@ -1,6 +1,6 @@
 import { getDetectorGuidance } from '../../catalog/detector-catalog';
 import { classifyVerdict } from '../../explorer/classify-verdict';
-import { isNoise, noiseLine } from '../../notify/report-text';
+import { addressLabel, isNoise, noiseLine, requestedPath } from '../../notify/report-text';
 import { OUTCOME_LABELS, OUTCOME_MEANINGS } from '../../outcome/attack-outcome.constants';
 import type { NotifyReport } from '../../notify/notify.types';
 import type { WatchdogAlertSummary } from '../types/alerting.types';
@@ -72,15 +72,18 @@ function explainingRows(alert: OutcomeFacts): [string, string][] {
 }
 
 function immediateSubject(
-  alert: Pick<WatchdogAlertSummary, 'recommendedAction' | 'outcome'>,
+  alert: Pick<WatchdogAlertSummary, 'recommendedAction' | 'outcome' | 'explanation' | 'source'> &
+    Partial<Pick<WatchdogAlertSummary, 'campaign'>>,
   severityLabel: string,
 ): string {
+  const target = [addressLabel(alert), requestedPath(alert)].filter(Boolean).join(' ');
+  const about = target === '' ? '' : `: ${target}`;
   if (alert.outcome === 'served') {
-    return `[Security Watchdog] ATTACK SERVED — ${severityLabel} severity`;
+    return `[Security Watchdog] ATTACK SERVED — ${severityLabel} severity${about}`;
   }
   const answer =
     alert.outcome === undefined ? '' : ` (${OUTCOME_LABELS[alert.outcome].toLowerCase()})`;
-  return `[Security Watchdog] ${actionLabel(alert.recommendedAction)} — ${severityLabel} severity${answer}`;
+  return `[Security Watchdog] ${actionLabel(alert.recommendedAction)} — ${severityLabel} severity${answer}${about}`;
 }
 
 /** An operator-mailbox notification, deliberately in plain English. */
@@ -97,8 +100,10 @@ export function renderImmediateAlertEmail(
     | 'kind'
     | 'outcome'
     | 'occurrenceCount'
-  >,
+  > &
+    Partial<Pick<WatchdogAlertSummary, 'campaign'>>,
   dashboardUrl: string,
+  note?: string,
 ): RenderedWatchdogEmail {
   const severityLabel = alert.severity === 'high' ? 'High' : 'Low';
   const subject = immediateSubject(alert, severityLabel);
@@ -106,10 +111,9 @@ export function renderImmediateAlertEmail(
   const explaining = explainingRows(alert);
 
   const textLines = [
+    note ?? null,
     `Severity: ${severityLabel}`,
-    `Recommended action: ${alert.recommendedAction}`,
     `Confidence: ${formatConfidence(alert.confidence)}`,
-    alert.domain ? `Domain: ${alert.domain}` : null,
     alert.source ? `Source: ${alert.source}` : null,
     detectedAt ? `Detected at: ${detectedAt}` : null,
     ...explaining.map(([label, value]) => `${label}: ${value}`),
@@ -122,11 +126,7 @@ export function renderImmediateAlertEmail(
 
   const metaRows = [
     `<tr><td><strong>Severity</strong></td><td>${escapeHtml(severityLabel)}</td></tr>`,
-    `<tr><td><strong>Recommended action</strong></td><td>${escapeHtml(alert.recommendedAction)}</td></tr>`,
     `<tr><td><strong>Confidence</strong></td><td>${escapeHtml(formatConfidence(alert.confidence))}</td></tr>`,
-    alert.domain
-      ? `<tr><td><strong>Domain</strong></td><td>${escapeHtml(alert.domain)}</td></tr>`
-      : '',
     alert.source
       ? `<tr><td><strong>Source</strong></td><td>${escapeHtml(alert.source)}</td></tr>`
       : '',
@@ -140,6 +140,7 @@ export function renderImmediateAlertEmail(
   ].join('');
 
   const html = [
+    ...(note === undefined ? [] : [`<p><strong>${escapeHtml(note)}</strong></p>`]),
     `<p>Security Watchdog — <strong>${escapeHtml(actionLabel(alert.recommendedAction))}</strong>.</p>`,
     `<table>${metaRows}</table>`,
     '<p><strong>What the watchdog found:</strong></p>',
@@ -171,6 +172,11 @@ type DigestAlert = Pick<
 > &
   Partial<Pick<WatchdogAlertSummary, 'campaign' | 'outcomeCounts'>>;
 
+/** What a digest entry is headed by: who sent it, falling back to what is known. */
+function digestTitle(alert: DigestAlert): string {
+  return addressLabel(alert) ?? alert.domain ?? alert.findingId;
+}
+
 /**
  * One email for every low-severity alert claimed into a digest batch. `lead` is the one-sentence
  * summary it opens with. Noise campaigns take one line between them.
@@ -180,13 +186,24 @@ export function renderDigestEmail(
   dashboardUrl: string,
   lead?: string,
 ): RenderedWatchdogEmail {
-  const subject = `[Security Watchdog] Low-severity digest — ${alerts.length} finding${alerts.length === 1 ? '' : 's'}`;
+  const served = alerts.filter(
+    (alert) => alert.outcome === 'served' || (alert.outcomeCounts?.served ?? 0) > 0,
+  ).length;
+  const count = `${alerts.length} finding${alerts.length === 1 ? '' : 's'}`;
+  const subject =
+    served > 0
+      ? `[Security Watchdog] ATTACK SERVED in digest — ${count}, ${served} served`
+      : `[Security Watchdog] Low-severity digest — ${count}`;
 
   const notable = alerts.filter((alert) => !isNoise(alert));
   const listed = notable.slice(0, DIGEST_LISTED_MAX);
+  const folded = alerts.length - notable.length;
   const summaryLines = [
     lead ?? digestOutcomeLine(alerts),
     noiseLine(alerts) ?? '',
+    folded > 0
+      ? `${folded} of the ${count} ${folded === 1 ? 'is' : 'are'} refused scanner noise, summed up in one line and not listed below.`
+      : '',
     notable.length > listed.length
       ? `${notable.length - listed.length} more are on the dashboard.`
       : '',
@@ -195,7 +212,7 @@ export function renderDigestEmail(
   const textItems = listed.map((alert, index) => {
     const detectedAt = formatDetectedAt(alert.detectedAt);
     return [
-      `${index + 1}. ${alert.domain ?? alert.source ?? alert.findingId} (confidence ${formatConfidence(alert.confidence)})`,
+      `${index + 1}. ${digestTitle(alert)} (confidence ${formatConfidence(alert.confidence)})`,
       detectedAt ? `   Detected at: ${detectedAt}` : null,
       alert.outcome === undefined ? null : `   Outcome: ${OUTCOME_LABELS[alert.outcome]}`,
       `   ${alert.explanation}`,
@@ -207,7 +224,7 @@ export function renderDigestEmail(
   const text = [
     ...summaryLines,
     '',
-    `${alerts.length} low-severity watchdog finding${alerts.length === 1 ? '' : 's'} since the last digest:`,
+    `${count} in this digest:`,
     '',
     ...textItems,
     '',
@@ -219,7 +236,7 @@ export function renderDigestEmail(
       const detectedAt = formatDetectedAt(alert.detectedAt);
       return [
         '<li>',
-        `<strong>${escapeHtml(alert.domain ?? alert.source ?? alert.findingId)}</strong> `,
+        `<strong>${escapeHtml(digestTitle(alert))}</strong> `,
         `(confidence ${escapeHtml(formatConfidence(alert.confidence))})`,
         detectedAt ? `<br/><em>${escapeHtml(detectedAt)}</em>` : '',
         alert.outcome === undefined ? '' : `<br/>${escapeHtml(OUTCOME_LABELS[alert.outcome])}`,
@@ -231,7 +248,7 @@ export function renderDigestEmail(
 
   const html = [
     ...summaryLines.map((line) => `<p>${escapeHtml(line)}</p>`),
-    `<p>${alerts.length} low-severity watchdog finding${alerts.length === 1 ? '' : 's'} since the last digest.</p>`,
+    `<p>${count} in this digest:</p>`,
     `<ul>${htmlItems}</ul>`,
     `<p><a href="${escapeHtml(dashboardUrl)}">Open the watchdog dashboard</a></p>`,
   ].join('\n');

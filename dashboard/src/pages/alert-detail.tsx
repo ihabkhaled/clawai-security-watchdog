@@ -148,7 +148,11 @@ function CampaignCard({ data }: { data: AlertDetail }) {
   return (
     <section className="card">
       <h3>Grouped attack run</h3>
-      <CampaignSummary campaign={campaign} family={data.evidence?.probeFamily?.name} />
+      <CampaignSummary
+        campaign={campaign}
+        kind={data.alert.kind}
+        family={data.evidence?.probeFamily?.name}
+      />
       <p className="muted small">Paths requested</p>
       <ul>
         {campaign.paths.map((path) => (

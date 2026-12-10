@@ -81,3 +81,30 @@ describe('the alert detail', () => {
     expect(matchWatchdogAlertsRoute('POST', `/api/admin/watchdog/alerts/${ID}`)).toBeNull();
   });
 });
+
+describe('edge facts and scanner tag', () => {
+  it('returns request id, upstream, host and the scanning tool when they were stored', () => {
+    const view = toEvidenceView({
+      evidence: {
+        path: '/.env',
+        requestId: 'abc123',
+        upstream: '172.18.0.5:3000',
+        host: 'app.example.com',
+        scanner: 'Nuclei',
+      },
+    });
+    expect(view).toMatchObject({
+      requestId: 'abc123',
+      upstream: '172.18.0.5:3000',
+      host: 'app.example.com',
+      scanner: 'Nuclei',
+    });
+  });
+
+  it('leaves them out for an older line', () => {
+    const view = toEvidenceView({ evidence: { path: '/x', host: 7 } });
+    for (const key of ['requestId', 'upstream', 'host', 'scanner']) {
+      expect(view).not.toHaveProperty(key);
+    }
+  });
+});

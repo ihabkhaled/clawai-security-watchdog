@@ -3,10 +3,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getQuietHours, getRenotifyAfterMinutes } from '../../alerting/config';
 import { DigestScheduler } from '../../alerting/digest-scheduler';
 import { FakeAlertStore } from '../../alerting/__tests__/support/fake-alert-store';
-import { reminderFilter, toOutcomeTotals } from '../mongo-notify-store';
+import { isQuieted, reminderFilter, toOutcomeTotals } from '../mongo-notify-store';
 import { NotifyScheduler, REMINDERS_PER_TICK } from '../notify-scheduler';
 import { isQuietAt } from '../quiet-hours';
 import { FakeNotifyStore } from './support/fake-notify-store';
+import { FakeSendOutbox } from './support/fake-send-outbox';
 import type { WatchdogAlertRecordDocument } from '../../alerting/types/alerting.types';
 
 const at = (iso: string): Date => new Date(iso);
@@ -66,7 +67,7 @@ async function digestSetup(): Promise<{
   const notify = new FakeNotifyStore();
   const sendDigest = vi.fn().mockResolvedValue(true);
   return {
-    scheduler: new DigestScheduler(store, { sendDigest }, notify),
+    scheduler: new DigestScheduler(store, { sendDigest }, notify, new FakeSendOutbox()),
     notify,
     sendDigest,
     store,
@@ -100,6 +101,29 @@ describe('digest timing', () => {
     expect(await scheduler.tick(NIGHT)).toBe(1);
   });
 
+  it('sends early at most once an hour, however often a served request waits', async () => {
+    process.env['WATCHDOG_QUIET_HOURS_UTC'] = '22-07';
+    const { scheduler, notify, sendDigest, store } = await digestSetup();
+    notify.clocks.set('digest', NIGHT);
+    notify.pendingServed = true;
+    for (let minute = 0; minute <= 60; minute += 5) {
+      await store.createIfNew({
+        findingId: `served-${minute}`,
+        recommendedAction: 'alert',
+        severity: 'low',
+        explanation: 'x',
+        confidence: 0.5,
+        isLikelyRealThreat: null,
+        domain: 'log',
+        source: '192.0.2.1',
+        detectedAt: NIGHT,
+      });
+      await scheduler.tick(new Date(NIGHT.getTime() + minute * 60_000));
+    }
+    // Minute 0 and minute 60.
+    expect(sendDigest).toHaveBeenCalledTimes(2);
+  });
+
   it('never calls the day quiet when the totals cannot be read', async () => {
     const { scheduler, notify, sendDigest } = await digestSetup();
     notify.failStats = true;
@@ -119,15 +143,18 @@ const highAlert = (id: string): WatchdogAlertRecordDocument =>
   ({ _id: id, severity: 'high', explanation: 'x', createdAt: NOON }) as WatchdogAlertRecordDocument;
 
 describe('reminders', () => {
-  it('reminds once per alert, a bounded number per tick, and never retries a failure', async () => {
+  it('reminds once per alert, a bounded number per tick, and keeps a failed one for a retry', async () => {
     const store = new FakeNotifyStore();
     store.reminders = Array.from({ length: REMINDERS_PER_TICK + 2 }, (_, i) => highAlert(`a${i}`));
     const sendReminder = vi.fn().mockRejectedValue(new Error('down'));
-    const scheduler = new NotifyScheduler(store, { sendReminder, sendReport: vi.fn() });
+    const outbox = new FakeSendOutbox();
+    const scheduler = new NotifyScheduler(store, { sendReminder, sendReport: vi.fn() }, outbox);
     expect(await scheduler.remind(NOON)).toBe(REMINDERS_PER_TICK);
     expect(await scheduler.remind(NOON)).toBe(2);
     expect(await scheduler.remind(NOON)).toBe(0);
     expect(sendReminder).toHaveBeenCalledTimes(REMINDERS_PER_TICK + 2);
+    expect(outbox.entries).toHaveLength(REMINDERS_PER_TICK + 2);
+    expect(outbox.entries[0]?.message.type).toBe('reminder');
     expect(store.claims[0]?.notAfter).toEqual(at('2026-12-10T11:00:00Z'));
     expect(store.claims[0]?.notBefore).toEqual(at('2026-12-09T11:00:00Z'));
   });
@@ -142,9 +169,8 @@ describe('reminders', () => {
     expect(sendReminder).not.toHaveBeenCalled();
   });
 
-  it('only matches unacknowledged high alerts that were notified, outside quieted ids', () => {
-    expect(reminderFilter(NOON, NOON, ['snoozed'])).toMatchObject({
-      _id: { $nin: ['snoozed'] },
+  it('only matches unacknowledged high alerts that were notified', () => {
+    expect(reminderFilter(NOON, NOON)).toMatchObject({
       severity: 'high',
       acknowledged: false,
       status: { $in: ['emailed', 'email-failed'] },
@@ -152,7 +178,62 @@ describe('reminders', () => {
   });
 });
 
+describe('what stays quiet', () => {
+  const resolved = {
+    _id: 'a',
+    resolution: {
+      resolution: 'handled' as const,
+      reason: 'x',
+      authorId: 'u',
+      at: NOON,
+      kind: 'k',
+      pattern: null,
+    },
+  };
+
+  it('covers what a resolve saw, and a running snooze except later activity that matters', () => {
+    const alert = (lastSeenAt: Date, outcome: 'served' | 'refused') => ({
+      createdAt: NOON,
+      lastSeenAt,
+      outcome,
+    });
+    const snoozed = { _id: 'b', snooze: { until: NIGHT, at: NOON, authorId: 'u' } };
+    const later = at('2026-12-10T13:00:00Z');
+    expect(isQuieted(alert(NOON, 'served'), resolved, later)).toBe(true);
+    expect(isQuieted(alert(later, 'refused'), resolved, later)).toBe(false);
+    expect(isQuieted(alert(NOON, 'served'), snoozed, later)).toBe(true);
+    expect(isQuieted(alert(later, 'refused'), snoozed, later)).toBe(true);
+    expect(isQuieted(alert(later, 'served'), snoozed, later)).toBe(false);
+    expect(isQuieted(alert(NOON, 'served'), snoozed, NIGHT)).toBe(false);
+    expect(isQuieted(alert(NOON, 'served'), undefined, later)).toBe(false);
+  });
+});
+
 describe('weekly report timing', () => {
+  it('hands a failed report to the outbox, so the week is neither lost nor sent twice', async () => {
+    const store = new FakeNotifyStore();
+    store.clocks.set('weekly', new Date(NOON.getTime() - 7 * DAY_MS));
+    const sendReport = vi.fn().mockRejectedValue(new Error('smtp down'));
+    const outbox = new FakeSendOutbox();
+    const scheduler = new NotifyScheduler(store, { sendReminder: vi.fn(), sendReport }, outbox);
+    expect(await scheduler.weekly(NOON)).toBe(false);
+    expect(await scheduler.weekly(new Date(NOON.getTime() + 60_000))).toBe(false);
+    expect(sendReport).toHaveBeenCalledTimes(1);
+    expect(outbox.entries).toHaveLength(1);
+  });
+
+  it('keeps the clock when the report cannot even be kept for a retry', async () => {
+    const store = new FakeNotifyStore();
+    const last = new Date(NOON.getTime() - 7 * DAY_MS);
+    store.clocks.set('weekly', last);
+    const sendReport = vi.fn().mockRejectedValue(new Error('smtp down'));
+    const outbox = new FakeSendOutbox();
+    outbox.down = true;
+    const scheduler = new NotifyScheduler(store, { sendReminder: vi.fn(), sendReport }, outbox);
+    await expect(scheduler.weekly(NOON)).rejects.toThrow('smtp down');
+    expect(store.clocks.get('weekly')).toEqual(last);
+  });
+
   it('sends seven days after the clock starts, then not again', async () => {
     const store = new FakeNotifyStore();
     const sendReport = vi.fn().mockResolvedValue(true);

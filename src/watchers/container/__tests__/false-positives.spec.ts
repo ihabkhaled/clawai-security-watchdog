@@ -13,6 +13,7 @@ function parsed(overrides: Record<string, unknown>): ContainerSummary {
   const [container] = parseDockerSnapshot(
     { containers: [rawContainer(overrides)] },
     policy.knownComposeServices,
+    policy.projectPrefixes,
   );
   if (!container) throw new Error('fixture did not parse');
   return container;

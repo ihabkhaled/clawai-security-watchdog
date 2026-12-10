@@ -117,7 +117,7 @@ describe('path-sweep', () => {
     const { samplePaths } = finding?.evidence as { samplePaths: string[] };
     expect(samplePaths).toHaveLength(2);
     expect(samplePaths[0]?.length).toBeLessThanOrEqual(201);
-    expect(finding?.outcome).toBeUndefined();
+    expect(finding?.outcome).toBe('not-found');
   });
 });
 

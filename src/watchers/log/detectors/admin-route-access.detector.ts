@@ -1,6 +1,7 @@
 import { storedPath, toHttpEvidence } from '../../../outcome/http-evidence';
 import { setBounded } from '../../bounded-map';
 import { isAdminSuccess, isTrickyPath, isUnderPrefix } from '../../request-path';
+import { readablePath } from '../readable-path';
 import type { DetectorFinding, ParsedNginxAccessLine } from '../types';
 import type { LogWatcherConfig } from '../config';
 
@@ -16,7 +17,11 @@ export function detectUnexpectedAdminAccess(
   line: ParsedNginxAccessLine,
   config: AdminRouteConfig,
 ): DetectorFinding | null {
-  const isAdminRoute = config.adminRoutePrefixes.some((prefix) => line.path.startsWith(prefix));
+  // The router ignores case, doubled slashes and encoding, so the gate must too.
+  const path = readablePath(line.path);
+  const isAdminRoute = config.adminRoutePrefixes.some((prefix) =>
+    path.startsWith(prefix.toLowerCase()),
+  );
   if (!isAdminRoute) return null;
   if (line.status !== 401 && line.status !== 403) return null;
   // Only a plain path under an exempt prefix: a tricky one can never hide an admin route.

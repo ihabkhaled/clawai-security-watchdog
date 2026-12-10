@@ -79,6 +79,14 @@ export interface WatchdogAlertRecordInput {
   campaign?: AlertCampaign;
   /** What the campaign sentence calls the run. */
   campaignLabel?: string;
+  /** The known probe set of the first request, kept so list rows can name its CVE ids. */
+  probeFamily?: AlertProbeFamily;
+}
+
+export interface AlertProbeFamily {
+  id: string;
+  name: string;
+  cves: string[];
 }
 
 /** The Mongo document this module's own `watchdog_alerts` collection stores. */
@@ -93,6 +101,10 @@ export interface WatchdogAlertRecordDocument extends WatchdogAlertRecordInput {
   createdAt: Date;
   /** Set by the auto-resolve sweep ('not-seen-for-6h'); cleared when the alert recurs. */
   resolvedReason?: string | null;
+  /** `stored` because a suppression rule covered it; an event no rule covers makes it pending again. */
+  suppressed?: boolean;
+  /** Over the hourly message budget: waits as `pending` for the next summary message. */
+  emailHeld?: boolean;
 }
 
 /** Result of folding one event into its alert: `created` is true only for the first occurrence. */
@@ -133,6 +145,7 @@ export interface WatchdogAlertSummary {
   outcome?: AttackOutcome;
   outcomeCounts?: OutcomeCounts;
   campaign?: AlertCampaign;
+  evidence?: { probeFamily: AlertProbeFamily };
 }
 
 /** The caller, once the bearer token has been checked. */

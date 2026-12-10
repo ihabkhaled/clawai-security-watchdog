@@ -21,6 +21,9 @@ function matchesCondition(actual: unknown, condition: unknown): boolean {
   }
   return Object.entries(condition).every(([operator, expected]) => {
     if (operator === '$exists') return (actual !== undefined) === expected;
+    if (operator === '$ne') return actual !== expected;
+    if (operator === '$in') return (expected as unknown[]).includes(actual);
+    if (operator === '$nin') return !(expected as unknown[]).includes(actual);
     if (actual === undefined) return false;
     const left = comparable(actual) as number;
     const right = comparable(expected) as number;
@@ -32,12 +35,21 @@ function matchesCondition(actual: unknown, condition: unknown): boolean {
   });
 }
 
+/** Only the one `$expr` the store sends: last seen (else created) at or before a time. */
+function seenBy(document: WatchdogAlertRecordDocument, expression: unknown): boolean {
+  const [, limit] = (expression as { $lte: [unknown, Date] }).$lte;
+  return (document.lastSeenAt ?? document.createdAt).getTime() <= limit.getTime();
+}
+
 function matches(document: WatchdogAlertRecordDocument, filter: Filter): boolean {
-  return Object.entries(filter).every(([key, condition]) =>
-    key === '$or'
-      ? (condition as Filter[]).some((branch) => matches(document, branch))
-      : matchesCondition(valuesAt(document, key), condition),
-  );
+  return Object.entries(filter).every(([key, condition]) => {
+    const branches = (): boolean =>
+      (condition as Filter[]).some((branch) => matches(document, branch));
+    if (key === '$or') return branches();
+    if (key === '$nor') return !branches();
+    if (key === '$expr') return seenBy(document, condition);
+    return matchesCondition(valuesAt(document, key), condition);
+  });
 }
 
 /** The part of a Mongo collection `WatchdogAlertStore` uses to record events, in memory. */
@@ -57,6 +69,7 @@ export class FakeAlertsCollection {
 
   find(filter: Filter): {
     sort: () => { limit: (n: number) => { toArray: () => Promise<WatchdogAlertRecordDocument[]> } };
+    toArray: () => Promise<WatchdogAlertRecordDocument[]>;
   } {
     const found = this.documents
       .filter((document) => matches(document, filter))
@@ -65,7 +78,17 @@ export class FakeAlertsCollection {
       sort: () => ({
         limit: (n: number) => ({ toArray: async () => structuredClone(found.slice(0, n)) }),
       }),
+      toArray: async () => structuredClone(found),
     };
+  }
+
+  async updateMany(
+    filter: Filter,
+    update: { $set: Partial<WatchdogAlertRecordDocument> },
+  ): Promise<{ modifiedCount: number }> {
+    const found = this.documents.filter((document) => matches(document, filter));
+    for (const document of found) Object.assign(document, structuredClone(update.$set));
+    return { modifiedCount: found.length };
   }
 
   async updateOne(

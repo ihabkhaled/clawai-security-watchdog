@@ -70,7 +70,7 @@ function AlertRow({
           {alert.explanation}
         </Link>
       </p>
-      {alert.campaign ? <CampaignSummary campaign={alert.campaign} /> : null}
+      {alert.campaign ? <CampaignSummary campaign={alert.campaign} kind={alert.kind} /> : null}
       <div className="row small muted">
         {alert.source === null ? null : <AddressLink source={alert.source} />}
         {occurrences > 1 ? (

@@ -9,4 +9,9 @@ export const CAMPAIGN_MAX_SOURCES_SHOWN = 20;
 export const CAMPAIGN_MAX_SOURCES = 1_000;
 /** Campaigns of one family that can be open around one moment for one address or path. */
 export const CAMPAIGN_CANDIDATE_LIMIT = 20;
+/**
+ * The longest one campaign runs; a scan still going after it starts the next one. This is what lets
+ * the candidate search be bounded on both sides, however old the event being read is.
+ */
+export const CAMPAIGN_MAX_DURATION_MS = 24 * 60 * 60 * 1000;
 export const CAMPAIGN_MAX_LABEL = 100;

@@ -76,7 +76,7 @@ describe('replaying a traversal scan', () => {
   });
 
   it('does not call a repeated traversal in a search a served file read', () => {
-    const [event] = replay([accessLine('/en/search?q=..%2F..%2Fdocs', '200', '5000')]);
+    const [event] = replay([accessLine('/en/search?q=..%2F..%2F..%2Fdocs', '200', '5000')]);
     expect(event?.rawEvidence['kind']).toBe('attack-signature');
   });
 

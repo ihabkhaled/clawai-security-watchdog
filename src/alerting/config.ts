@@ -82,7 +82,9 @@ export function getEmailConfig(): WatchdogAlertEmailConfig | null {
   }
   const parsedPort = Number(optionalEnv('WATCHDOG_SMTP_PORT') ?? Number.NaN);
   const port = Number.isFinite(parsedPort) && parsedPort > 0 ? parsedPort : 587;
-  return { smtp: { host, port, secure: port === 465, user, pass }, from, to };
+  const tls = optionalEnv('WATCHDOG_SMTP_SECURE');
+  const secure = tls === null ? port === 465 : tls === 'true';
+  return { smtp: { host, port, secure, user, pass }, from, to };
 }
 
 /** The admin page every notification links to. */

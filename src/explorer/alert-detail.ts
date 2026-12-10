@@ -17,6 +17,11 @@ export interface AlertEvidenceView {
   logFile: string | null;
   line: string | null;
   matches: { category: string; part: string; pattern: string }[];
+  /** Access log v2 facts and the scanning tool the user agent names; absent when not recorded. */
+  requestId?: string;
+  upstream?: string;
+  host?: string;
+  scanner?: string;
   /** The known probe set the request belongs to, when it matched one. */
   probeFamily?: { id: string; name: string; cves: string[] };
 }
@@ -64,7 +69,20 @@ function readMatches(value: unknown): AlertEvidenceView['matches'] {
   });
 }
 
-function readProbeFamily(value: unknown): Pick<AlertEvidenceView, 'probeFamily'> {
+function readEdgeFacts(
+  evidence: Record<string, unknown>,
+): Pick<AlertEvidenceView, 'requestId' | 'upstream' | 'host' | 'scanner'> {
+  const keys = ['requestId', 'upstream', 'host', 'scanner'] as const;
+  return Object.fromEntries(
+    keys.flatMap((key) => {
+      // eslint-disable-next-line security/detect-object-injection -- `key` is from the list above.
+      const value = text(evidence[key]);
+      return value === null ? [] : [[key, value]];
+    }),
+  );
+}
+
+export function readProbeFamily(value: unknown): Pick<AlertEvidenceView, 'probeFamily'> {
   const { id, name, cves } = asRecord(value);
   if (typeof id !== 'string' || typeof name !== 'string') return {};
   const known: unknown[] = Array.isArray(cves) ? cves : [];
@@ -87,6 +105,7 @@ export function toEvidenceView(rawEvidence: unknown): AlertEvidenceView | null {
     logFile: text(raw['filePath']),
     line: text(evidence['line']),
     matches: readMatches(evidence['matches']),
+    ...readEdgeFacts(evidence),
     ...readProbeFamily(evidence['probeFamily']),
   };
   const empty = view.method === null && view.path === null && view.line === null;

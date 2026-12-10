@@ -66,6 +66,7 @@ export async function start(options: AlertingStartOptions = {}): Promise<void> {
     getAlertBacklogRetentionDays(),
   );
   await eventsPoller.start();
+  dispatcher.startPendingSweep();
   // After the backlog pass, so stale historic gap alerts it just created close right away.
   const resolutionSweeper = new AlertResolutionSweeper(store);
   await resolutionSweeper.start();

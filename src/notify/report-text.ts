@@ -1,3 +1,4 @@
+import { getDetectorGuidance } from '../catalog/detector-catalog';
 import { safeText } from './safe-text';
 import type { WatchdogAlertSummary } from '../alerting/types/alerting.types';
 import type { NotifyReport, OpenAlertCounts, PeriodStats } from './notify.types';
@@ -20,6 +21,50 @@ export function headline(stats: PeriodStats): string {
     first = `${plural(attackRequests, 'attack request')} from ${plural(addresses, 'address', 'addresses')}, ${answer}.`;
   }
   return `${first} ${served} served. ${plural(banned, 'address', 'addresses')} banned.`;
+}
+
+type TargetFacts = Pick<WatchdogAlertSummary, 'source'> &
+  Partial<Pick<WatchdogAlertSummary, 'campaign'>>;
+
+/** The attacking address, and how many more there are when the alert is a campaign. */
+export function addressLabel({ source, campaign }: TargetFacts): string | null {
+  if (!source) return null;
+  const others = (campaign?.sourceCount ?? 1) - 1;
+  const address = safeText(source, 80);
+  return others > 0
+    ? `${address} and ${plural(others, 'other address', 'other addresses')}`
+    : address;
+}
+
+const QUOTED_REQUEST = /"[A-Z]{3,10} (\/[^\s"?]{0,200})/;
+
+/** The requested path without its query, when the alert is about a web request. */
+export function requestedPath(
+  alert: Pick<WatchdogAlertSummary, 'explanation'> & TargetFacts,
+): string | null {
+  const path = alert.campaign?.paths[0] ?? QUOTED_REQUEST.exec(alert.explanation)?.[1];
+  return path === undefined ? null : safeText(path.split('?')[0] ?? path, 60);
+}
+
+/** "3 h 5 min": how long the alert has been open. */
+export function openFor(
+  alert: Pick<WatchdogAlertSummary, 'createdAt' | 'firstSeenAt'>,
+  now: Date,
+): string {
+  const since = alert.firstSeenAt ?? alert.createdAt;
+  const minutes = Math.max(0, Math.floor((now.getTime() - since.getTime()) / 60_000));
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  if (hours >= 48) return `${Math.floor(hours / 24)} days`;
+  return minutes % 60 === 0 ? `${hours} h` : `${hours} h ${minutes % 60} min`;
+}
+
+/** A probe family already has a name; a detector id (or several joined by `+`) gets its title. */
+function familyLabel(name: string): string {
+  return name
+    .split('+')
+    .map((part) => getDetectorGuidance(part)?.title ?? part)
+    .join(' + ');
 }
 
 type NoiseFacts = Pick<WatchdogAlertSummary, 'campaign' | 'outcome' | 'outcomeCounts'>;
@@ -60,7 +105,7 @@ export function weeklyReport(
   open: OpenAlertCounts,
 ): NotifyReport {
   const families = current.topFamilies.map(
-    (family) => `- ${safeText(family.name, 80)}: ${family.count}`,
+    (family) => `- ${safeText(familyLabel(family.name), 160)}: ${family.count}`,
   );
   const served = current.servedRequests.map(
     (request) =>

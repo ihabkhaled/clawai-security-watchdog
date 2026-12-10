@@ -3,7 +3,7 @@ import { UserRole } from '../../alerting/http/__tests__/support/sign-test-token'
 import jwt from 'jsonwebtoken';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const JWT_SECRET = 'integration-test-secret';
+const JWT_SECRET = 'integration-test-secret'.padEnd(32, '-');
 
 const PRIMARY = { connector: 'OLLAMA_CLOUD', model: 'llama3.1' };
 const modelConfigCollectionMock = {
@@ -44,7 +44,10 @@ let server: Server;
 let baseUrl: string;
 
 function signAccessToken(sub: string, role: UserRole): string {
-  return jwt.sign({ sub, email: `${sub}@example.com`, role }, JWT_SECRET, { algorithm: 'HS256' });
+  return jwt.sign({ sub, email: `${sub}@example.com`, role }, JWT_SECRET, {
+    algorithm: 'HS256',
+    expiresIn: '1h',
+  });
 }
 
 function adminToken(): string {

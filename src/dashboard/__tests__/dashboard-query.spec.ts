@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { attackPipeline } from '../../notify/mongo-notify-store';
+import { ONE_PER_REQUEST_STAGE } from '../../outcome/one-per-request';
 import {
   buildAttackMatch,
   buildFamiliesPipeline,
+  buildHourOfDayPipeline,
   buildNeedsAttentionPipeline,
   buildOutcomeTotalsPipeline,
   buildTopAttackersPipeline,
@@ -28,6 +31,18 @@ describe('dashboard pipelines', () => {
       expect(pipeline[0]).toMatchObject({
         $match: { 'rawEvidence.evidence.method': { $type: 'string' } },
       });
+    }
+  });
+
+  it('counts a request once, the same way the emailed totals do', () => {
+    for (const pipeline of [
+      buildOutcomeTotalsPipeline('24h', NOW),
+      buildTopAttackersPipeline('24h', NOW),
+      buildFamiliesPipeline('24h', NOW),
+      buildHourOfDayPipeline('24h', NOW),
+      attackPipeline(NOW, NOW),
+    ]) {
+      expect(pipeline[1]).toBe(ONE_PER_REQUEST_STAGE);
     }
   });
 

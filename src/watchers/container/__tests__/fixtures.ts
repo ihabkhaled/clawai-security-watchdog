@@ -18,6 +18,7 @@ Object.assign(process.env, {
     'mongo-security-watchdog',
   ].join(','),
   WATCHDOG_BACKEND_CONTAINERS: BACKEND.join(','),
+  WATCHDOG_CONTAINER_PROJECT_PREFIXES: 'app,myproj',
   WATCHDOG_EXTRA_ROOT_ALLOWED_CONTAINERS: 'file-service,worker-service',
   WATCHDOG_EXPECTED_BACKEND_IMAGE_PREFIXES: 'app',
   WATCHDOG_ALLOWED_READ_ONLY_BINDS:

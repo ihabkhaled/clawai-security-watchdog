@@ -1,9 +1,9 @@
 import { setBounded } from '../../bounded-map';
-import { isAdminSuccess, pathnameOf } from '../../request-path';
+import { isAdminSuccess } from '../../request-path';
 import type { ParsedNginxAccessLine } from '../types';
 import type { LogWatcherConfig } from '../config';
+import { isLoginRequest } from './credential-attack.detector';
 
-const LOGIN_PATH = '/api/v1/auth/login';
 const MAX_TRACKED_SOURCES = 5_000;
 
 export interface PriorSuccess {
@@ -21,14 +21,17 @@ export class SourceSuccessMemory {
   constructor(
     private readonly config: Pick<
       LogWatcherConfig,
-      'adminRoutePrefixes' | 'adminRouteExemptPrefixes'
+      'adminRoutePrefixes' | 'adminRouteExemptPrefixes' | 'loginPaths'
     >,
   ) {}
 
-  observe(line: ParsedNginxAccessLine, atMs: number): void {
+  observe(
+    line: Pick<ParsedNginxAccessLine, 'remoteAddr' | 'method' | 'path' | 'status'>,
+    atMs: number,
+  ): void {
     const at = new Date(atMs).toISOString();
     const succeeded = line.status >= 200 && line.status <= 299;
-    if (succeeded && line.method === 'POST' && pathnameOf(line.path) === LOGIN_PATH) {
+    if (succeeded && isLoginRequest(line, this.config.loginPaths)) {
       setBounded(this.signedIn, line.remoteAddr, at, MAX_TRACKED_SOURCES);
     }
     const { adminRoutePrefixes, adminRouteExemptPrefixes } = this.config;

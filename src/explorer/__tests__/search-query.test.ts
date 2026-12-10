@@ -174,7 +174,7 @@ describe('alerts and actions queries', () => {
     const pipeline = buildAlertsPipeline(
       parseAlertsQuery(params({ acknowledged: 'all', noise: 'all', sort: 'lastSeenAt' })),
     );
-    expect(pipeline[0]).toHaveProperty('$lookup');
+    expect(pipeline[0]).toHaveProperty('$addFields');
     const facet = pipeline.at(-1)?.['$facet'] as Record<string, unknown[]>;
     expect(facet['items']).toContainEqual({ $sort: { _lastSeen: -1, _id: -1 } });
   });

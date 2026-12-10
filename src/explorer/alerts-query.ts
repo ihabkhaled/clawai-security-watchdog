@@ -41,10 +41,10 @@ function baseMatch(query: AlertsQuery): MongoStage[] {
 }
 
 /**
- * Alerts carry no evidence, so the last folded event supplies kind and severity (old rows included); once that
- * event is gone the stored kind, the explanation and the alert's own flags decide.
+ * The last folded event. One lookup per document, so it runs only for the documents that are
+ * returned, never for every alert a search matches.
  */
-function classifyStages(): MongoStage[] {
+function lastEventStages(): MongoStage[] {
   return [
     {
       $lookup: {
@@ -55,6 +55,15 @@ function classifyStages(): MongoStage[] {
       },
     },
     { $addFields: { _event: { $arrayElemAt: ['$_events', 0] } } },
+  ];
+}
+
+/**
+ * Kind, severity and verdict from what the alert itself stores (`alert-kind-backfill.ts` gives old
+ * rows their kind). After `lastEventStages` the event's own values are used where the alert has none.
+ */
+function classifyStages(): MongoStage[] {
+  return [
     {
       $addFields: {
         _kind: {
@@ -68,6 +77,8 @@ function classifyStages(): MongoStage[] {
             },
           ],
         },
+        // Rows stored before the alert kept its probe family read it from the last event.
+        _probeFamily: '$_event.rawEvidence.evidence.probeFamily',
         _eventSeverity: {
           $ifNull: [
             '$_event.severity',
@@ -108,6 +119,11 @@ function stages(query: AlertsQuery): MongoStage[] {
     ...classifyStages(),
     ...(search.length === 0 ? [] : [{ $match: { $and: search } }]),
   ];
+}
+
+/** The returned page, completed from each alert's last event. */
+function detailStages(): MongoStage[] {
+  return [...lastEventStages(), ...classifyStages()];
 }
 
 /** The csv filters, optionally without one of them (a facet ignores its own filter). */
@@ -151,6 +167,7 @@ export function buildAlertsPipeline(query: AlertsQuery): MongoStage[] {
           sortStage(query),
           { $skip: (query.page - 1) * query.pageSize },
           { $limit: query.pageSize },
+          ...detailStages(),
         ],
         total: [...filters(query), { $count: 'n' }],
         severity: facet(query, 'severity', '$severity'),
@@ -169,9 +186,15 @@ export function buildAlertsPipeline(query: AlertsQuery): MongoStage[] {
 
 /** One alert, classified the same way the search classifies it. */
 export function buildAlertByIdPipeline(id: string): MongoStage[] {
-  return [{ $match: { _id: id } }, ...classifyStages(), { $limit: 1 }];
+  return [{ $match: { _id: id } }, ...detailStages(), { $limit: 1 }];
 }
 
 export function buildAlertRowsPipeline(query: AlertsQuery, limit: number): MongoStage[] {
-  return [...stages(query), ...filters(query), sortStage(query), { $limit: limit }];
+  return [
+    ...stages(query),
+    ...filters(query),
+    sortStage(query),
+    { $limit: limit },
+    ...detailStages(),
+  ];
 }

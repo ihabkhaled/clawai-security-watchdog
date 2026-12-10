@@ -393,7 +393,7 @@
       "expect": []
     },
     {
-      "name": "admin route with traversal: two signals",
+      "name": "admin route with traversal, refused: two signals, still only an attempt",
       "lines": [
         "192.0.2.62 - - [10/Dec/2026:04:26:00 +0000] \"GET /api/v1/admin/..%2F..%2Fetc%2Fpasswd HTTP/2.0\" 403 130 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none"
       ],
@@ -401,12 +401,12 @@
         {
           "kind": "attack-signature+unexpected-admin-access",
           "outcome": "refused",
-          "severity": "confirmed-threat"
+          "severity": "suspicious"
         }
       ]
     },
     {
-      "name": "five wrong passwords, then in",
+      "name": "five wrong passwords, then in: ordinary typos",
       "lines": [
         "192.0.2.63 - - [10/Dec/2026:04:26:01 +0000] \"POST /api/v1/auth/login HTTP/2.0\" 401 118 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none",
         "192.0.2.63 - - [10/Dec/2026:04:26:02 +0000] \"POST /api/v1/auth/login HTTP/2.0\" 401 118 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none",
@@ -414,6 +414,23 @@
         "192.0.2.63 - - [10/Dec/2026:04:26:04 +0000] \"POST /api/v1/auth/login HTTP/2.0\" 401 118 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none",
         "192.0.2.63 - - [10/Dec/2026:04:26:05 +0000] \"POST /api/v1/auth/login HTTP/2.0\" 401 118 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none",
         "192.0.2.63 - - [10/Dec/2026:04:26:09 +0000] \"POST /api/v1/auth/login HTTP/2.0\" 200 912 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none"
+      ],
+      "expect": []
+    },
+    {
+      "name": "ten wrong passwords, then in",
+      "lines": [
+        "192.0.2.64 - - [10/Dec/2026:04:26:10 +0000] \"POST /api/v1/auth/login HTTP/2.0\" 401 118 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none",
+        "192.0.2.64 - - [10/Dec/2026:04:26:11 +0000] \"POST /api/v1/auth/login HTTP/2.0\" 401 118 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none",
+        "192.0.2.64 - - [10/Dec/2026:04:26:12 +0000] \"POST /api/v1/auth/login HTTP/2.0\" 401 118 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none",
+        "192.0.2.64 - - [10/Dec/2026:04:26:13 +0000] \"POST /api/v1/auth/login HTTP/2.0\" 401 118 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none",
+        "192.0.2.64 - - [10/Dec/2026:04:26:14 +0000] \"POST /api/v1/auth/login HTTP/2.0\" 401 118 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none",
+        "192.0.2.64 - - [10/Dec/2026:04:26:15 +0000] \"POST /api/v1/auth/login HTTP/2.0\" 401 118 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none",
+        "192.0.2.64 - - [10/Dec/2026:04:26:16 +0000] \"POST /api/v1/auth/login HTTP/2.0\" 401 118 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none",
+        "192.0.2.64 - - [10/Dec/2026:04:26:17 +0000] \"POST /api/v1/auth/login HTTP/2.0\" 401 118 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none",
+        "192.0.2.64 - - [10/Dec/2026:04:26:18 +0000] \"POST /api/v1/auth/login HTTP/2.0\" 401 118 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none",
+        "192.0.2.64 - - [10/Dec/2026:04:26:19 +0000] \"POST /api/v1/auth/login HTTP/2.0\" 401 118 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none",
+        "192.0.2.64 - - [10/Dec/2026:04:26:30 +0000] \"POST /api/v1/auth/login HTTP/2.0\" 200 912 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none"
       ],
       "expect": [
         {
