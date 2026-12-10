@@ -1,0 +1,143 @@
+# Security Watchdog: the service, its own MongoDB and the dashboard.
+#
+#   cp .env.example .env      # then set WATCHDOG_MONGO_PASSWORD and WATCHDOG_ADMIN_TOKEN
+#   docker compose up -d --build
+#   open http://127.0.0.1:8080   (over an SSH tunnel from your own machine)
+#
+# Only the dashboard publishes a port, and only on 127.0.0.1. MongoDB and the admin API publish none.
+name: security-watchdog
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: '10m'
+    max-file: '5'
+
+services:
+  watchdog:
+    build:
+      context: .
+    image: security-watchdog:local
+    restart: unless-stopped
+    logging: *logging
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+    # Group that may read the host auth log (adm = 4 on Debian and Ubuntu, root:adm 640).
+    # The process stays uid 1001, never root.
+    group_add:
+      - '${HOST_LOG_GID:-4}'
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      NODE_ENV: production
+      WATCHDOG_MONGO_URI: ${WATCHDOG_MONGO_URI:-mongodb://watchdog:${WATCHDOG_MONGO_PASSWORD:?set WATCHDOG_MONGO_PASSWORD in .env}@mongo:27017/security_watchdog?authSource=admin}
+      WATCHDOG_MONGO_DB: ${WATCHDOG_MONGO_DB:-security_watchdog}
+      WATCHDOG_ALERTING_HTTP_PORT: '4100'
+      WATCHDOG_AUTO_ACTION_ENABLED: ${WATCHDOG_AUTO_ACTION_ENABLED:-false}
+      WATCHDOG_OFFSITE_ARCHIVE_PATH: /var/lib/watchdog/archive
+      # Paths inside the container for the read-only mounts below.
+      WATCHDOG_NGINX_ACCESS_LOG_PATHS: ${WATCHDOG_NGINX_ACCESS_LOG_PATHS:-/host/nginx-logs/access.log}
+      WATCHDOG_NGINX_ERROR_LOG_PATHS: ${WATCHDOG_NGINX_ERROR_LOG_PATHS:-/host/nginx-logs/error.log}
+      WATCHDOG_OS_AUTH_LOG_PATHS: ${WATCHDOG_OS_AUTH_LOG_PATHS:-/host/auth.log}
+      WATCHDOG_HOST_COLLECTOR_DIR: /host/collector
+    volumes:
+      - watchdog-archive:/var/lib/watchdog/archive
+      - ${HOST_NGINX_LOG_DIR:-/var/log/nginx}:/host/nginx-logs:ro
+      # A single-file mount goes stale when logrotate replaces the file: restart the watchdog from a
+      # logrotate postrotate hook. No auth log on this host: set HOST_AUTH_LOG=/dev/null.
+      - ${HOST_AUTH_LOG:-/var/log/auth.log}:/host/auth.log:ro
+      # Written by deploy/host-collector. Empty = the network, host, container and fail2ban
+      # watchers stay idle and say so.
+      - ${HOST_COLLECTOR_DIR:-/var/lib/security-watchdog/host}:/host/collector:ro
+      # Optional offline IP database files (WATCHDOG_IP_DATABASE_FILE, WATCHDOG_TOR_EXIT_FILE).
+      - ${HOST_IP_DATA_DIR:-/var/lib/security-watchdog/ip}:/host/ip-data:ro
+      # Optional, nginx config drift check and certificate check. Uncomment, then set the
+      # WATCHDOG_NGINX_*_CONF_PATH and WATCHDOG_NGINX_TLS_CERT_PATH variables in .env.
+      # Mount the public certificate only, never the private key.
+      # - /etc/nginx:/host/nginx-running:ro
+      # - /srv/myapp/nginx:/host/nginx-committed:ro
+      # - /etc/ssl/certs/myapp.crt:/host/tls.crt:ro
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:4100/api/v1/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    depends_on:
+      mongo:
+        condition: service_healthy
+    networks:
+      - app
+      - data
+
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    logging: *logging
+    # Runs as the image's mongodb user, so it needs no capability at all.
+    user: '999:999'
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: watchdog
+      # Use hex or letters and digits only (openssl rand -hex 24): it goes into a URL.
+      MONGO_INITDB_ROOT_PASSWORD: ${WATCHDOG_MONGO_PASSWORD:?set WATCHDOG_MONGO_PASSWORD in .env}
+      MONGO_INITDB_DATABASE: ${WATCHDOG_MONGO_DB:-security_watchdog}
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ['CMD', 'mongosh', '--quiet', '--eval', 'db.runCommand("ping").ok']
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 20s
+    networks:
+      - data
+
+  dashboard:
+    build:
+      context: ./dashboard
+    image: security-watchdog-dashboard:local
+    restart: unless-stopped
+    logging: *logging
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      # Loopback only. Reach it with: ssh -L 8080:127.0.0.1:8080 you@your-server
+      - '127.0.0.1:${DASHBOARD_PORT:-8080}:8080'
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:8080/healthz']
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    depends_on:
+      watchdog:
+        condition: service_healthy
+    networks:
+      - app
+
+networks:
+  app:
+  # MongoDB has no route to the outside.
+  data:
+    internal: true
+
+volumes:
+  mongo-data:
+  # The retention archive. Point it at synced or offsite storage for a real second copy.
+  watchdog-archive:

@@ -1,0 +1,77 @@
+# Example jails. Copy to /etc/fail2ban/jail.d/watchdog-nginx.local and adjust.
+#
+# logpath is the access log written with the watchdog_edge format (deploy/nginx).
+#
+# chain: use INPUT when nginx runs on the host. When nginx runs in Docker, web traffic goes through
+# FORWARD and an INPUT ban does not stop it: use DOCKER-USER.
+#
+# Add your own office or VPN addresses to ignoreip before you enable anything, so you cannot lock
+# yourself out. bantime.increment needs the database purge age in fail2ban.d/watchdog.local.
+[DEFAULT]
+ignoreip = 127.0.0.1/8 ::1
+# ignoreip = 127.0.0.1/8 ::1 192.0.2.10
+
+[watchdog-nginx-scan]
+enabled   = true
+filter    = watchdog-nginx-scan
+logpath   = /var/log/nginx/access.log
+banaction = iptables-allports
+chain     = INPUT
+maxretry  = 2
+findtime  = 1h
+bantime   = 7d
+bantime.increment   = true
+bantime.multipliers = 1 2 4
+bantime.maxtime     = 30d
+
+[watchdog-nginx-flood]
+enabled   = true
+filter    = watchdog-nginx-flood
+logpath   = /var/log/nginx/access.log
+banaction = iptables-allports
+chain     = INPUT
+maxretry  = 40
+findtime  = 5m
+bantime   = 1h
+bantime.increment   = true
+bantime.multipliers = 1 2 4 8 16
+bantime.maxtime     = 7d
+
+[watchdog-nginx-auth]
+enabled   = true
+filter    = watchdog-nginx-auth
+logpath   = /var/log/nginx/access.log
+banaction = iptables-allports
+chain     = INPUT
+maxretry  = 25
+findtime  = 10m
+bantime   = 6h
+bantime.increment   = true
+bantime.multipliers = 1 2 4 8
+bantime.maxtime     = 7d
+
+# The two crawler jails stay off until crawler verification is turned on in the nginx snippet.
+[watchdog-nginx-fakebot]
+enabled   = false
+filter    = watchdog-nginx-fakebot
+logpath   = /var/log/nginx/access.log
+banaction = iptables-allports
+chain     = INPUT
+maxretry  = 1
+findtime  = 1h
+bantime   = 24h
+bantime.increment   = true
+bantime.multipliers = 1 2 4
+bantime.maxtime     = 7d
+
+# A verified crawler that ignores 429: a short ban, never days.
+[watchdog-nginx-crawler-abuse]
+enabled   = false
+filter    = watchdog-nginx-crawler-abuse
+logpath   = /var/log/nginx/access.log
+banaction = iptables-allports
+chain     = INPUT
+maxretry  = 60
+findtime  = 10m
+bantime   = 1h
+bantime.increment = false

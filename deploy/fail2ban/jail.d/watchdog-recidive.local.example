@@ -1,0 +1,14 @@
+# Repeat offenders. Copy to /etc/fail2ban/jail.d/watchdog-recidive.local.
+# Three bans in a day means a 7 day ban on every port. With Docker, add a second action on the
+# DOCKER-USER chain:
+#   iptables-allports[name=watchdog-recidive-docker, chain=DOCKER-USER, protocol=all]
+[recidive]
+enabled  = true
+filter   = watchdog-recidive
+logpath  = /var/log/fail2ban.log
+backend  = auto
+maxretry = 3
+findtime = 1d
+bantime  = 7d
+bantime.increment = false
+action   = iptables-allports[name=watchdog-recidive-input, chain=INPUT, protocol=all]

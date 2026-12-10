@@ -1,0 +1,42 @@
+// The one place this service imports `jsonwebtoken` (every third-party library is wrapped).
+import { createHash, timingSafeEqual } from 'node:crypto';
+
+import jwt from 'jsonwebtoken';
+
+import type { JwtAuthConfig } from './auth-config';
+
+/** Constant-time comparison. Both sides are hashed first, so the length leaks nothing either. */
+export function matchesAdminToken(presented: string, expected: string): boolean {
+  const digest = (value: string): Buffer => createHash('sha256').update(value).digest();
+  return timingSafeEqual(digest(presented), digest(expected));
+}
+
+export interface VerifiedJwt {
+  subject: string;
+  email: string;
+  /** The value of the configured role claim; empty when the token has none. */
+  role: string;
+}
+
+/**
+ * Verifies a JWT: HS256 only, signature, expiry, and the issuer and audience when configured.
+ * A token without a `sub` is refused. Throws `jwt.JsonWebTokenError` on anything invalid.
+ */
+export function verifyAdminJwt(token: string, config: JwtAuthConfig): VerifiedJwt {
+  const decoded = jwt.verify(token, config.secret, {
+    algorithms: ['HS256'],
+    ...(config.issuer === null ? {} : { issuer: config.issuer }),
+    ...(config.audience === null ? {} : { audience: config.audience }),
+  });
+  if (typeof decoded !== 'object' || typeof decoded.sub !== 'string' || decoded.sub === '') {
+    throw new jwt.JsonWebTokenError('The token has no subject');
+  }
+  const claims = decoded as Record<string, unknown>;
+  const role = claims[config.roleClaim];
+  const email = claims['email'];
+  return {
+    subject: decoded.sub,
+    email: typeof email === 'string' ? email : '',
+    role: typeof role === 'string' ? role : '',
+  };
+}

@@ -1,0 +1,45 @@
+{
+  "name": "security-watchdog",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Security Watchdog: AI-assisted monitoring and alerting for a production host (logs, network, nginx, containers, MCP, databases, certificates, vulnerabilities)",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json && tsc-alias -p tsconfig.build.json -f",
+    "start": "node dist/main.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint src/ --max-warnings 0",
+    "lint:fix": "eslint src/ --fix",
+    "format": "prettier --write \"src/**/*.ts\"",
+    "format:check": "prettier --check \"src/**/*.ts\"",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:cov": "vitest run --coverage"
+  },
+  "dependencies": {
+    "jsonwebtoken": "^9.0.3",
+    "mongodb": "^7.10.0",
+    "nodemailer": "^10.6.3",
+    "pino": "^10.4.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.4",
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/node": "^22.19.0",
+    "@types/nodemailer": "^8.0.2",
+    "@vitest/coverage-v8": "5.1.2",
+    "eslint": "^10.16.0",
+    "eslint-plugin-import-x": "^4.19.0",
+    "eslint-plugin-security": "^4.2.1",
+    "eslint-plugin-unicorn": "80.0.0",
+    "prettier": "^3.10.2",
+    "tsc-alias": "^1.9.12",
+    "typescript": "6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "5.1.2"
+  }
+}

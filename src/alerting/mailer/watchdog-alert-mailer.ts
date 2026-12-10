@@ -1,0 +1,61 @@
+import { logger } from '../../shared/logger';
+import { createSmtpEmailTransport } from '../../shared/vendor/email/index';
+import { getEmailConfig, getDashboardUrl } from '../config';
+import {
+  renderDigestEmail,
+  renderImmediateAlertEmail,
+  renderReportEmail,
+  type RenderedWatchdogEmail,
+} from '../utilities/alert-email-copy.utility';
+import type { NotifyReport } from '../../notify/notify.types';
+import type { WatchdogAlertSummary } from '../types/alerting.types';
+import type { WatchdogAlertMailerPort } from '../types/ports.types';
+
+/**
+ * Sends the admin-facing emails: one immediate email per high-severity finding (and at most one
+ * reminder), the digest of everything low-severity, and the weekly report. These are operator
+ * notifications to `WATCHDOG_EMAIL_TO`, in plain English.
+ */
+export class WatchdogAlertMailer implements WatchdogAlertMailerPort {
+  /** Every method returns false (and sends nothing) when email delivery is not configured. Never
+   *  throws for that reason — a missing SMTP config must never crash the finding handler. */
+  sendImmediateAlert(alert: WatchdogAlertSummary): Promise<boolean> {
+    return this.send('alert', () => renderImmediateAlertEmail(alert, getDashboardUrl()));
+  }
+
+  sendReminder(alert: WatchdogAlertSummary): Promise<boolean> {
+    return this.send('reminder', () => {
+      const rendered = renderImmediateAlertEmail(alert, getDashboardUrl());
+      return { ...rendered, subject: `Still unacknowledged: ${rendered.subject}` };
+    });
+  }
+
+  async sendDigest(alerts: readonly WatchdogAlertSummary[], lead?: string): Promise<boolean> {
+    if (alerts.length === 0) {
+      return false;
+    }
+    return this.send('digest', () => renderDigestEmail(alerts, getDashboardUrl(), lead));
+  }
+
+  sendReport(report: NotifyReport): Promise<boolean> {
+    return this.send('report', () => renderReportEmail(report, getDashboardUrl()));
+  }
+
+  private async send(kind: string, render: () => RenderedWatchdogEmail): Promise<boolean> {
+    const config = getEmailConfig();
+    if (config === null) {
+      logger.warn({ kind }, 'WatchdogAlertMailer: email delivery not configured, skipping');
+      return false;
+    }
+    const rendered = render();
+    await createSmtpEmailTransport(config.smtp).send({
+      from: config.from,
+      to: config.to,
+      subject: rendered.subject,
+      text: rendered.text,
+      html: rendered.html,
+    });
+    logger.info({ kind }, 'WatchdogAlertMailer: sent');
+    return true;
+  }
+}

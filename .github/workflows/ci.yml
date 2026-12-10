@@ -1,0 +1,124 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  service:
+    name: Service (lint, typecheck, test, build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - run: npm run format:check
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: test -f dist/main.js
+      - run: npm audit --omit=dev --audit-level=high
+
+  dashboard:
+    name: Dashboard (typecheck, test, build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: dashboard
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: dashboard/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: npm audit --omit=dev --audit-level=high
+
+  deploy-files:
+    name: Deploy files (collector test, shell, compose, nginx)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Host collector tests
+        run: python3 -I -m unittest discover -s deploy/host-collector -v
+      - name: Shell scripts
+        run: shellcheck deploy/db-provision/provision.sh deploy/host-collector/install.sh
+      - name: Compose file
+        env:
+          WATCHDOG_MONGO_PASSWORD: ci-only-not-used
+        run: docker compose config --quiet
+      - name: nginx snippets
+        run: |
+          printf '%s\n' 'events {}' 'http {' \
+            '  include /etc/nginx/security-watchdog/security-watchdog-http.conf;' \
+            '  server {' '    listen 8088;' \
+            '    include /etc/nginx/security-watchdog/security-watchdog-server.conf;' \
+            '  }' '}' > "$RUNNER_TEMP/nginx.conf"
+          docker run --rm \
+            -v "$PWD/deploy/nginx:/etc/nginx/security-watchdog:ro" \
+            -v "$RUNNER_TEMP/nginx.conf:/etc/nginx/nginx.conf:ro" \
+            nginx:1.27-alpine nginx -t
+
+  docker:
+    name: Docker images
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build
+        env:
+          WATCHDOG_MONGO_PASSWORD: ci-only-not-used
+        run: docker compose build
+      - name: Start the stack and wait until it is healthy
+        run: |
+          export WATCHDOG_MONGO_PASSWORD="$(openssl rand -hex 24)"
+          export HOST_NGINX_LOG_DIR="$RUNNER_TEMP/nginx-logs"
+          export HOST_AUTH_LOG=/dev/null
+          export HOST_COLLECTOR_DIR="$RUNNER_TEMP/collector"
+          export HOST_IP_DATA_DIR="$RUNNER_TEMP/ip-data"
+          mkdir -p "$HOST_NGINX_LOG_DIR" "$HOST_COLLECTOR_DIR" "$HOST_IP_DATA_DIR"
+          docker compose up -d --wait --wait-timeout 180 || { docker compose logs; exit 1; }
+          curl --fail --silent --output /dev/null http://127.0.0.1:8080/
+          docker compose down -v
+
+  secret-scan:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: gitleaks (full history)
+        run: |
+          docker run --rm -v "$PWD:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.24.3 \
+            git /repo --redact --no-banner

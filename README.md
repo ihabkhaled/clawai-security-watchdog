@@ -1,64 +1,109 @@
 # Security Watchdog
 
-Always-on, AI-assisted security monitoring for a production host: server logs, network traffic,
-nginx/reverse-proxy logs, containers, MCP servers, databases (Postgres/Redis/Mongo), TLS
-certificates, and known vulnerabilities — watched continuously, not polled on a schedule.
+Self-hosted security monitoring for one production server running your SaaS. It reads your nginx and auth logs, watches your
+containers, ports, databases and certificates, and tells you what happened in plain words: **what was tried, what your server
+answered, and what to check.**
+
+![Status: early](https://img.shields.io/badge/status-early-orange) ![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)
 
 ## Why
 
-Most intrusions and misconfigurations on a small-to-mid-size production host are found after the
-fact, by someone noticing something odd and going looking. This project exists to notice first: it
-watches the signals that usually only get checked during an incident post-mortem, tries to safely
-verify a suspicious event before ever raising an alert (to keep false positives rare), and alerts a
-human with an AI-written explanation of what it saw and why it matters.
+Most intrusions on a small production server are found after the fact. The signals were in the logs; nobody was reading them.
+This reads them all the time, and answers the first question you have about an attack: did it work?
 
 ## What it does
 
-- **Watches, continuously** — not a cron job. Each subsystem (log watching, network, nginx,
-  containers, MCP, database watchers, certificate expiry, vulnerability scanning) is an
-  independent, always-running module.
-- **Verifies before it alerts.** A handful of AI models analyze a suspicious event and, where
-  possible, attempt a safe, isolated reproduction of the suspected issue before an alert ever
-  reaches a human — the goal is a low false-alarm rate, not a noisy firehose.
-- **Alerts two ways.** An admin dashboard, and email, each alert including a plain-language
-  explanation of what was seen.
-- **Can act, carefully.** On a clear, well-correlated, whitelisted case it can take a bounded
-  remediation action (for example, temporarily blocking a source). This is **off by default** and
-  stays off until it has been proven safe and explicitly turned on — see "Safety defaults" below.
-- **Watches itself.** It is itself a target: anything that can silence or tamper with it would
-  defeat everything else it does. It keeps a tamper-evident record of its own activity, checked by
-  a free external uptime monitor, so going dark is itself an alert.
-- **Keeps a retained, archived history.** Findings and events are kept for a configurable window
-  (90 days by default) and are archived to a separate, pluggable storage target *before* being
-  deleted — never the other way around.
+| Watches                    | Finds, for example                                                                                     |
+| -------------------------- | ------------------------------------------------------------------------------------------------------ |
+| nginx access and error log | SQL injection, path traversal, secret-file probes, scans, a sign-in right after guessing, error spikes |
+| OS auth log                | ssh brute force, root or unknown-user logins, sudoers edits, new accounts, cron edits                  |
+| Containers                 | unknown or privileged containers, Docker socket mounts, crash loops                                    |
+| Network and host           | unexpected open ports and outbound connections, disk, memory, load, failed services                    |
+| fail2ban                   | records every ban                                                                                      |
+| Postgres, Redis, MongoDB   | new superusers and accounts, weak authentication settings, risky commands, long queries                |
+| TLS certificates           | expiry                                                                                                 |
+| nginx itself               | internal routes answering from outside, traffic spikes, config drift                                   |
 
-## Status
+- Every web attack says what the server answered. A refused one is low. One that was **served** is an incident and messages you
+  at once.
+- One scan run is one alert, not two hundred. Background noise is grouped, never silently dropped.
+- Email and webhook, with a daily digest for low alerts.
+- A dashboard with search, triage, export and guidance for every kind of alert.
+- Least privilege: no Docker socket, no root containers, read-only database users, nothing published to the internet.
 
-Early-stage, under active development. The service currently lives and is being built inside a
-private monorepo; this repository is the future standalone home for it. The retention/archival
-module and the shared module-loading skeleton are the first pieces to be complete and tested —
-most watcher subsystems described above are still being built out. Expect this README to get more
-precise as the code itself lands here.
+It **does not block anyone**. fail2ban can do that; the watchdog records it.
 
-## Safety defaults
+## What does not work yet
 
-Automatic remediation actions are **disabled by default** and must be explicitly enabled by an
-operator who understands the risk: a false positive that can act on its own is a bigger problem
-than the intrusion it was meant to catch. Every action this project can take is drawn from a fixed,
-documented, reviewed list — never an open-ended "do whatever the model suggests."
+Read this before you rely on it.
 
-## Quick install
+- **No AI analysis.** The code in `src/ai-analysis` is never started. Nothing is sent to any model. All detection is rules.
+- **No automatic actions.** The code exists, is off, and is not started.
+- **The tamper-evident log is not written.** The hash chain code exists, but nothing appends to it. Someone who can edit the
+  database can edit history.
+- **Some detectors cannot fire** with the readers that ship: failed Postgres and MongoDB logins, "database exposed to the
+  internet", sensitive-table access, and several MCP checks.
+- **Dependency vulnerability scanning does nothing** in the shipped container (no scanner is installed in it).
+- **The admin API has no rate limit.** Keep it private.
+- **Request bodies are not seen.** An attack inside a POST body is invisible.
+- **On Docker Desktop with a Windows folder mounted, new log lines are not seen.** A Docker volume on Linux works. A bind mount
+  from a Linux host has not been tested yet: after installing, check that a new request shows up.
+- **The CI workflow in `.github/workflows` has never run.**
+- The dashboard is in English only.
+- One server per installation. nginx logs only. No releases or published images yet.
 
-See [`INSTALL.md`](INSTALL.md). Note: this repository does not yet contain the service's source
-code (see "Status" above) — the install steps describe the intended standalone setup once the code
-lands here.
+The full list, with what each needs: [roadmap](docs/ROADMAP.md).
 
-## License
+## Quick start
 
-Apache License 2.0 — see [`LICENSE`](LICENSE).
+You need a Linux server with Docker and nginx.
+
+```bash
+git clone https://github.com/ihabkhaled/clawai-security-watchdog.git
+cd clawai-security-watchdog
+cp .env.example .env
+# set WATCHDOG_MONGO_PASSWORD   (openssl rand -hex 24)
+# set WATCHDOG_ADMIN_TOKEN      (openssl rand -hex 32)
+docker compose up -d --build
+```
+
+The dashboard listens on `127.0.0.1:8080` only. From your own machine:
+
+```bash
+ssh -L 8080:127.0.0.1:8080 you@your-server
+```
+
+Open <http://127.0.0.1:8080> and paste the admin token.
+
+That starts the service; it sees little until you give it inputs. Follow [INSTALL.md](INSTALL.md) for the nginx log format, the
+host collector, fail2ban, database users, email and the self-test.
+
+## How it fits together
+
+```
+your nginx logs, auth log ─┐
+host collector (read-only) ─┼─> watchdog (:4100, private) ──> email / webhook
+database monitor users ────┘          │         │
+                                   MongoDB   dashboard (127.0.0.1:8080)
+```
+
+## Documentation
+
+| Read                                                 | When                                    |
+| ---------------------------------------------------- | --------------------------------------- |
+| [INSTALL.md](INSTALL.md)                             | Setting it up                           |
+| [Configuration](docs/configuration.md)               | Every setting                           |
+| [Tuning guide](docs/tuning-guide.md)                 | Too many or too few alerts              |
+| [Alert triage](docs/runbooks/alert-triage.md)        | You got an alert                        |
+| [An attack was served](docs/runbooks/served-attack.md) | It worked                             |
+| [Detector catalog](src/catalog/detector-catalog.md)         | What an alert kind means                |
+| [All documentation](docs/README.md)                  | Everything else                         |
+| [CONTRIBUTING.md](CONTRIBUTING.md)                   | Changing the code                       |
 
 ## Security
 
-If you believe you've found a vulnerability in this project, please use
-[GitHub's private vulnerability reporting](../../security/advisories/new) for this repository
-rather than opening a public issue.
+Report vulnerabilities privately, see [SECURITY.md](SECURITY.md).
+
+## License
+
+[Apache License 2.0](LICENSE).

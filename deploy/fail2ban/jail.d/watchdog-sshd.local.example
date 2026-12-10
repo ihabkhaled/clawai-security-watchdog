@@ -1,0 +1,8 @@
+# Copy to /etc/fail2ban/jail.d/watchdog-sshd.local.
+[sshd]
+enabled  = true
+backend  = systemd
+maxretry = 4
+findtime = 10m
+bantime  = 24h
+bantime.increment = true

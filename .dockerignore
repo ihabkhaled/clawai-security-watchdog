@@ -1,0 +1,21 @@
+# Only package manifests, tsconfig files and src/ are needed by the service image.
+**/node_modules
+**/dist
+**/coverage
+**/*.tsbuildinfo
+**/*.log
+**/__pycache__
+.git
+.github
+.env
+.env.*
+**/.env
+**/.env.*
+data
+certs
+deploy
+docs
+dashboard
+*.md
+Dockerfile
+docker-compose*.yml

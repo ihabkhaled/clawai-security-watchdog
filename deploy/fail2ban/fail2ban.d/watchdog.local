@@ -1,0 +1,5 @@
+# Copy to /etc/fail2ban/fail2ban.d/watchdog.local.
+# bantime.increment counts earlier bans from fail2ban's database. The default purge age is one day,
+# which would make every repeat ban look like a first one. 35 days covers the longest bantime.maxtime.
+[Definition]
+dbpurgeage = 35d
