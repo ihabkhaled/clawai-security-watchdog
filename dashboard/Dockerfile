@@ -8,7 +8,7 @@ COPY index.html tsconfig.json vite.config.ts ./
 COPY src ./src
 RUN npm run build
 
-FROM nginxinc/nginx-unprivileged:1.29-alpine
+FROM nginxinc/nginx-unprivileged:1.31-alpine
 # Where the watchdog service is, as seen from this container.
 ENV WATCHDOG_UPSTREAM=http://watchdog:4100 \
     NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1
