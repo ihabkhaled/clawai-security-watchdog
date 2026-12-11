@@ -1,6 +1,6 @@
 # Build the static files, then serve them with nginx as a non-root user.
 # Build context is this folder: docker build -t watchdog-dashboard ./dashboard
-FROM node:22-alpine AS build
+FROM node:25-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
