@@ -44,17 +44,20 @@ See also the [roadmap](ROADMAP.md) for things that are not built.
 
 ## Does it block attackers?
 
-No. It records and tells you. fail2ban on your host can ban; the watchdog records each ban. There is an auto-action module in the
-code, but the service does not start it.
+Not unless you turn it on. Then it blocks the address behind a confirmed attack for 24 hours, and you can undo it:
+[auto-block](runbooks/auto-block.md). It never signs anyone out. fail2ban on your host can also ban on its own rules; the
+watchdog records each ban.
 
 ## Does it use AI?
 
-Not today. There is AI analysis code in `src/ai-analysis`, but nothing starts it. No log line is sent to any model.
+Only if you turn it on, with your own key. It then writes a short opinion about an alert. Secrets are removed first, spend is
+capped per day, and it can never block, change or close anything. Detection is always rules.
 
 ## Does it send my data anywhere?
 
-Only to the places you configure: your SMTP server, your webhook, and the TLS domains you list for certificate checks. Address
-location comes from a file you download; no address is looked up online.
+Only to the places you configure: your SMTP server, your webhook, the domains you list (certificate and outside checks), your
+sign-in feed, and the AI provider if you turn AI advice on. The auto-block installer also downloads the public address lists
+of the large search crawlers. Address location comes from a file you download; no address is looked up online.
 
 ## Why is a watcher idle?
 

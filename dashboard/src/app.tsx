@@ -4,23 +4,33 @@ import { ToastHost } from './components/toast';
 import { Link, useLocation } from './lib/router';
 import { Actions } from './pages/actions';
 import { Address } from './pages/address';
+import { Ai } from './pages/ai';
 import { AlertDetailPage } from './pages/alert-detail';
 import { Alerts } from './pages/alerts';
+import { Blocks } from './pages/blocks';
 import { AttackDashboard } from './pages/dashboard';
 import { Events } from './pages/events';
 import { Heartbeats } from './pages/heartbeats';
 import { Insights } from './pages/insights';
+import { OnCallPage } from './pages/on-call';
 import { Overview } from './pages/overview';
+import { PosturePage } from './pages/posture';
+import { SignalsPage } from './pages/signals';
 import { SignIn } from './pages/sign-in';
 import { Suppressions } from './pages/suppressions';
 
 const NAV = [
   ['/', 'Overview'],
+  ['/on-call', 'On call'],
   ['/dashboard', 'Attack dashboard'],
   ['/alerts', 'Alerts'],
   ['/events', 'Events'],
   ['/heartbeats', 'Heartbeats'],
   ['/insights', 'Insights'],
+  ['/signals', 'Signals'],
+  ['/blocks', 'Blocks'],
+  ['/posture', 'Posture'],
+  ['/ai', 'AI analysis'],
   ['/actions', 'Actions'],
   ['/suppressions', 'Suppressions'],
 ] as const;
@@ -55,6 +65,16 @@ function Page({ path }: { path: string }) {
       return <Actions />;
     case '/suppressions':
       return <Suppressions />;
+    case '/on-call':
+      return <OnCallPage />;
+    case '/signals':
+      return <SignalsPage />;
+    case '/blocks':
+      return <Blocks />;
+    case '/posture':
+      return <PosturePage />;
+    case '/ai':
+      return <Ai />;
     default:
       return (
         <p>

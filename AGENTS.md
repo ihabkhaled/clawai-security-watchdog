@@ -16,16 +16,21 @@ static dashboard in `dashboard/`. The repository is **public**.
 
 ## Map
 
-| Path               | What                                                   |
-| ------------------ | ------------------------------------------------------ |
-| `src/main.ts`      | Boot. Starts every folder under `src/watchers/`        |
-| `src/watchers/`    | One folder per input                                   |
-| `src/shared/`      | Event bus, Mongo, logger. A stable contract            |
-| `src/alerting/`    | Alerts, email, the admin HTTP routes                   |
-| `src/catalog/`     | Guidance per detector kind; generates a doc            |
-| `dashboard/`       | Web UI, its own package                                |
-| `deploy/`          | Host collector, nginx snippets, fail2ban, DB users     |
-| `docs/`            | Documentation                                          |
+| Path              | What                                                 |
+| ----------------- | ---------------------------------------------------- |
+| `src/main.ts`     | Boot. Starts every folder under `src/watchers/`      |
+| `src/watchers/`   | One folder per input                                 |
+| `src/shared/`     | Event bus, Mongo, logger. A stable contract          |
+| `src/alerting/`   | Alerts, email, the admin HTTP routes                 |
+| `src/catalog/`    | Guidance per detector kind; generates a doc          |
+| `src/response/`   | Auto-block. Off by default; AI output never blocks   |
+| `src/ai-alerts/`  | AI advice on alerts. Off by default, advice only     |
+| `src/signals/`    | Decoys, leaked keys, traffic, sign-ins, outbound     |
+| `src/operations/` | On call, posture, outside check, CVE watch, releases |
+| `tools/`          | Attack replay against a local stack                  |
+| `dashboard/`      | Web UI, its own package                              |
+| `deploy/`         | Host collector, nginx snippets, fail2ban, DB users   |
+| `docs/`           | Documentation                                        |
 
 ## Commands
 
@@ -45,8 +50,9 @@ Report their real results. A skipped step is reported as skipped.
 - Never commit a secret, a secret-shaped fake (API key or token look-alikes), a real IP address, a real email address, a private
   hostname or server path, or details of anyone's incident. Use `192.0.2.x`, `198.51.100.x`, `example.com`.
 - Never mount the Docker socket, run the container as root, or publish port 4100 or MongoDB.
-- Never turn automatic actions on by default, or wire `src/auto-action` or `src/ai-analysis` into boot without the maintainer
-  asking.
+- Never turn automatic actions (including auto-block) on by default, or wire `src/auto-action` or `src/ai-analysis` into boot
+  without the maintainer asking.
+- Never let AI output create a block or any other action.
 - Never widen an allow-list to silence a test.
 - Never disable a lint rule or a hook to get green.
 - Never add a product-specific default (container names, domains, URLs). Make it a setting whose empty default means "this check

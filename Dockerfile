@@ -39,7 +39,8 @@ COPY --from=builder /app/dist ./dist
 COPY package.json ./
 # The retention archive volume copies this owner while it is empty. Root-owned, no archive can be
 # written and retention never deletes anything.
-RUN mkdir -p /var/lib/watchdog/archive && chown 1001:1001 /var/lib/watchdog/archive
+RUN mkdir -p /var/lib/watchdog/archive /block-outbox \
+  && chown 1001:1001 /var/lib/watchdog/archive /block-outbox
 ENV WATCHDOG_OFFSITE_ARCHIVE_PATH=/var/lib/watchdog/archive
 USER 1001:1001
 

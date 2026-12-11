@@ -64,8 +64,8 @@ sudo fail2ban-client status <jail>                   # "Banned IP list"
 sudo grep -F '192.0.2.7' /var/log/fail2ban.log       # every Found / Ban / Unban line
 ```
 
-No ban does not mean the attack worked: fail2ban needs several matching lines, and not every attack matches its filters. The
-watchdog itself never bans anything.
+No ban does not mean the attack worked: fail2ban needs several matching lines, and not every attack matches its filters.
+If [auto-block](auto-block.md) is on, the **Blocks** page says whether the watchdog blocked the address, or why not.
 
 ## 5. What to do
 

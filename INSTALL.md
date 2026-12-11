@@ -174,7 +174,8 @@ Troubleshooting: `journalctl -u security-watchdog-collector -n 50`. The dashboar
 
 ## 7. fail2ban (optional, recommended)
 
-The watchdog never bans. fail2ban does, and the watchdog records it. Example filters and jails are in `deploy/fail2ban/`.
+fail2ban bans noisy addresses by reading your logs, and the watchdog records every ban. Example filters and jails are in
+`deploy/fail2ban/`. (Letting the watchdog block confirmed attackers is a separate step: [block attackers](#block-attackers).)
 
 ```bash
 sudo apt-get install -y fail2ban
@@ -339,19 +340,97 @@ Shows the country and network of an attacking address, from a file you download.
    It prints `404`. Within seconds the Events page shows it, refused at the edge, and Alerts lists it under **Refused at edge**.
    A single request for an ordinary scanner path such as `/.env` is refused too, but creates no event on its own: it takes
    several. (With fail2ban on, repeating either gets that address banned.)
+
 3. `docker compose logs watchdog` has no repeating errors.
+
+## Optional extras
+
+All off until you set them up. After a change to `.env`, run `docker compose up -d`.
+
+### Block attackers
+
+Blocks the address behind a confirmed attack for 24 hours, with one-click undo. Needs step 7 (fail2ban).
+
+```bash
+sudo bash deploy/auto-block/install.sh
+docker compose up -d
+```
+
+Then open **Blocks** in the dashboard and turn it on. **Read the [runbook](docs/runbooks/auto-block.md) first**: put your own
+address in `ignoreip`, and change one setting if nginx runs in Docker.
+
+### AI advice on alerts
+
+A short second opinion on high alerts: what probably happened and what to check. Your key, your bill.
+
+```bash
+WATCHDOG_AI_GEMINI_API_KEY=...      # or WATCHDOG_AI_OPENAI_API_KEY
+```
+
+Then open **AI analysis** in the dashboard, choose the model, enter its prices, set the daily cap (default 0.50 USD) and turn it
+on. At most 200 calls a day whatever the prices say. Secrets are removed before anything is sent, but the alert text does
+leave your server. The AI cannot block, change or close anything.
+
+### Decoy addresses
+
+Bait that none of your pages links to. Anyone asking for it is looking for something to break into.
+
+Add to your nginx `server {}` block, next to the snippet from step 4:
+
+```nginx
+include /etc/nginx/security-watchdog/security-watchdog-decoys.conf;
+```
+
+and tell the watchdog the same paths:
+
+```bash
+WATCHDOG_DECOY_LOGIN_PATHS=/administrator/login,/admin-console/login,/sysadmin/login
+WATCHDOG_DECOY_FILE_PATHS=/backup/env.txt,/config/secrets.env,/internal/credentials.txt,/backup.env
+```
+
+Pick paths your application does not use, and change both places together.
+
+### Accounts and sessions
+
+Your application serves a small feed of sign-ins; the watchdog spots guessed accounts and sessions that moved. See
+[the sign-in feed](docs/sign-in-feed.md).
+
+### Looking from outside
+
+With `WATCHDOG_MONITORED_DOMAINS` set (step 11), every 6 hours the watchdog checks the **first** name from outside: open
+ports, TLS, security headers, and files that must never be served. List only a host you own.
+
+With `WATCHDOG_SELF_TEST_URL` set (step 10), it also scans your public pages for keys. Choose the pages with
+`WATCHDOG_RESPONSE_SCAN_PATHS` (default `/,/robots.txt`).
+
+### Releases and known weaknesses
+
+Have your deploy script append one line per healthy release:
+
+```bash
+echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) $(git rev-parse HEAD) api web" >> /srv/myapp/deploy/history.log
+```
+
+Uncomment the two mounts in `docker-compose.yml` (under the watchdog's volumes), pointing at your files, then:
+
+```bash
+WATCHDOG_DEPLOY_HISTORY_PATH=/host/deploy/history.log
+# Lets it say whether you run a version that is being probed for. Without it: "unknown".
+WATCHDOG_APP_LOCKFILE_PATH=/host/app/package-lock.json
+```
 
 ## Keep it healthy
 
-- **Update:** `git pull && docker compose up -d --build`. Run `install.sh` again if `deploy/host-collector/` changed, and copy the
-  nginx snippets again if they changed.
+- **Update:** `git pull && docker compose up -d --build`. Run `install.sh` again if `deploy/host-collector/` or
+  `deploy/auto-block/` changed, and copy the nginx snippets again if they changed.
 - **Changed `.env`?** `docker compose up -d`. A restart alone does not reload it.
 - **Backups:** events are archived to the `watchdog-archive` volume before they are deleted (90 days). That is on the same disk:
   sync it somewhere else.
 - **Dead man's switch:** if the server dies, the watchdog dies with it. Use an outside uptime monitor on your site.
 - **Remove:** first disconnect every database container you connected in step 8, or the network cannot be deleted:
   `docker network disconnect security-watchdog_app myapp-db`. Then `docker compose down` (add `-v` to delete all data),
-  `sudo systemctl disable --now security-watchdog-collector`, and take the nginx and fail2ban files out.
+  `sudo systemctl disable --now security-watchdog-collector` (and `security-watchdog-blocker`, if installed, plus
+  `/etc/cron.daily/security-watchdog-crawler-ranges`), and take the nginx and fail2ban files out.
 
 ## Using your own application's logins
 

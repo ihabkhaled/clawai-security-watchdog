@@ -3,7 +3,13 @@ import { fetchExport } from '../api/watchdog';
 import type { QueryValue } from '../lib/query-string';
 import { showToast } from './toast';
 
-const LABELS = { csv: 'Export CSV', json: 'Export JSON', md: 'Export Markdown' };
+const LABELS = {
+  csv: 'Export CSV',
+  json: 'Export JSON',
+  md: 'Export Markdown',
+  cef: 'Export CEF (SIEM)',
+  ocsf: 'Export OCSF (SIEM)',
+};
 
 function save(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);

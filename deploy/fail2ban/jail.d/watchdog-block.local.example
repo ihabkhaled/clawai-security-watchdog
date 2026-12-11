@@ -1,0 +1,22 @@
+# The jail auto-block fills. deploy/auto-block/install.sh copies this to /etc/fail2ban/jail.d/watchdog-block.local.
+#
+# Nothing is ever banned from a log line here: the filter matches nothing. Only security-watchdog-blocker.service adds
+# and removes addresses. A ban lasts 24 hours at most, on the web ports only, so a wrong block never locks you out of
+# ssh. ignoreip comes from [DEFAULT].
+#
+# When nginx runs in Docker, web traffic goes through FORWARD and an INPUT ban does not stop it. Use these instead:
+#   banaction = iptables-allports
+#   chain     = DOCKER-USER
+#   protocol  = all
+# (DOCKER-USER holds container traffic only, so ssh to the host is still untouched.)
+[watchdog-block]
+enabled   = true
+filter    = watchdog-block
+logpath   = /var/log/security-watchdog-blocker.log
+backend   = auto
+maxretry  = 1
+bantime   = 24h
+bantime.increment = false
+banaction = iptables-multiport
+port      = http,https
+chain     = INPUT

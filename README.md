@@ -23,27 +23,49 @@ This reads them all the time, and answers the first question you have about an a
 | Postgres, Redis, MongoDB   | new superusers and accounts, weak authentication settings, risky commands, long queries                |
 | TLS certificates           | expiry                                                                                                 |
 | nginx itself               | internal routes answering from outside, traffic spikes, config drift                                   |
+| Traffic                    | rate-limit pressure, bots posing as search crawlers, outbound connections right after an attack        |
+| Your keys                  | a secret or API key showing up in a log or on a public page                                            |
+| Decoy addresses (optional) | anyone who asks for a bait sign-in page or bait file you named                                         |
+| Sign-ins (optional)        | one account guessed from many addresses, a session that moved to another browser and country           |
+| Your site from outside     | open database ports, missing security headers, weak TLS, `.env` or `.git` being served                 |
+| Known weaknesses           | someone probing for a CVE in a version you run                                                         |
+| Releases (optional)        | each deployment, and whether alerts rose after it                                                      |
 
 - Every web attack says what the server answered. A refused one is low. One that was **served** is an incident and messages you
   at once.
 - One scan run is one alert, not two hundred. Background noise is grouped, never silently dropped.
 - Email and webhook, with a daily digest for low alerts.
-- A dashboard with search, triage, export and guidance for every kind of alert.
+- A dashboard with search, triage, export (also CEF and OCSF for a SIEM) and guidance for every kind of alert.
+- An **On call** page that shows only what needs a person now, and a monthly **posture score** that names every point lost.
 - Least privilege: no Docker socket, no root containers, read-only database users, nothing published to the internet.
 
-It **does not block anyone**. fail2ban can do that; the watchdog records it.
+## Optional, and off until you turn them on
+
+- **Block confirmed attackers** for 24 hours, through fail2ban, with one-click undo. It never signs anyone out, never blocks
+  search crawlers or your admins' addresses, and blocks nothing when unsure.
+  [How it works and how to install it](docs/runbooks/auto-block.md).
+- **AI advice on alerts**, with your own Gemini or OpenAI key and a daily spend cap. Secrets are removed before anything is
+  sent. It only writes text: it can never block, change or close anything.
+  [Set it up](INSTALL.md#ai-advice-on-alerts).
+
+Until then it blocks nobody and sends nothing to any model.
 
 ## What does not work yet
 
 Read this before you rely on it.
 
-- **No AI analysis.** The code in `src/ai-analysis` is never started. Nothing is sent to any model. All detection is rules.
-- **No automatic actions.** The code exists, is off, and is not started.
+- **All detection is rules.** AI only comments on an alert, when you turn it on. The deeper analysis in `src/ai-analysis`
+  is never started.
+- **Blocking an address is the only automatic action.** The other actions in `src/auto-action` are not started.
+- **Sign-in and session checks need your application** to serve a [small feed](docs/sign-in-feed.md).
+- **Auto-block is new here.** Its code is tested, but the installer in this repository has had no run on a real server yet.
+  Run it with `--check` and watch the first blocks.
 - **The tamper-evident log is not written.** The hash chain code exists, but nothing appends to it. Someone who can edit the
   database can edit history.
 - **Some detectors cannot fire** with the readers that ship: failed Postgres and MongoDB logins, "database exposed to the
   internet", sensitive-table access, and several MCP checks.
-- **Dependency vulnerability scanning does nothing** in the shipped container (no scanner is installed in it).
+- **Dependency vulnerability scanning does nothing** in the shipped container (no scanner is installed in it). The known
+  weakness watch only covers the CVEs it can recognise a probe for.
 - **The admin API has no rate limit.** Keep it private.
 - **Request bodies are not seen.** An attack inside a POST body is invisible.
 - **Run it on Linux.** Log folders mounted from the Docker host work, also after rotation. A Windows folder mounted through
@@ -91,16 +113,18 @@ database monitor users ────────────┘          │     
 
 ## Documentation
 
-| Read                                                 | When                                    |
-| ---------------------------------------------------- | --------------------------------------- |
-| [INSTALL.md](INSTALL.md)                             | Setting it up                           |
-| [Configuration](docs/configuration.md)               | Every setting                           |
-| [Tuning guide](docs/tuning-guide.md)                 | Too many or too few alerts              |
-| [Alert triage](docs/runbooks/alert-triage.md)        | You got an alert                        |
-| [An attack was served](docs/runbooks/served-attack.md) | It worked                             |
-| [Detector catalog](src/catalog/detector-catalog.md)         | What an alert kind means                |
-| [All documentation](docs/README.md)                  | Everything else                         |
-| [CONTRIBUTING.md](CONTRIBUTING.md)                   | Changing the code                       |
+| Read                                                   | When                                   |
+| ------------------------------------------------------ | -------------------------------------- |
+| [INSTALL.md](INSTALL.md)                               | Setting it up                          |
+| [Configuration](docs/configuration.md)                 | Every setting                          |
+| [Tuning guide](docs/tuning-guide.md)                   | Too many or too few alerts             |
+| [Alert triage](docs/runbooks/alert-triage.md)          | You got an alert                       |
+| [Automatic blocking](docs/runbooks/auto-block.md)      | Blocking attackers, or undoing a block |
+| [Sign-in feed](docs/sign-in-feed.md)                   | Watching accounts and sessions         |
+| [An attack was served](docs/runbooks/served-attack.md) | It worked                              |
+| [Detector catalog](src/catalog/detector-catalog.md)    | What an alert kind means               |
+| [All documentation](docs/README.md)                    | Everything else                        |
+| [CONTRIBUTING.md](CONTRIBUTING.md)                     | Changing the code                      |
 
 ## Security
 

@@ -43,7 +43,7 @@ export interface Fail2banPoller {
  * Builds the poller. Each poll: report the collector's state (so a dead collector is visible, never "quiet"),
  * read the new lines, and turn every ban/unban into one watchdog event plus one `watchdog_actions` row that says
  * fail2ban did it. Past `maxIndividualPerPoll` per jail and action, the rest become ONE summary event and row, so a
- * 200-ban flood is a handful of records. The watchdog never bans anything itself.
+ * 200-ban flood is a handful of records. This watcher never bans anything.
  */
 export function createFail2banPoller(options: Fail2banWatcherOptions = {}): Fail2banPoller {
   const config = { ...loadFail2banWatcherConfig(), ...options.config };

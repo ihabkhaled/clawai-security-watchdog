@@ -37,7 +37,7 @@ export function Events() {
       <Toolbar table={table} />
       <ExportButtons
         dataset="events"
-        formats={['csv', 'json']}
+        formats={['csv', 'json', 'cef', 'ocsf']}
         filters={() => toExportQuery(table.apiQuery)}
       />
       <TableBody table={table}>

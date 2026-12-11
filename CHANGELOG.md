@@ -7,10 +7,28 @@ releases. Until 1.0, anything may change between versions.
 
 First standalone version. The code moved here from the private repository where it was built.
 
+### Blocking, AI advice, new signals and operations
+
+Everything that acts or leaves your server is off until you set it up. [INSTALL, optional extras](INSTALL.md#optional-extras).
+
+- **Block confirmed attackers** for 24 hours through fail2ban, with undo. A new host helper (`deploy/auto-block/`) applies the
+  blocks, so the container gets no new privileges. At most 20 an hour and 100 at once; search crawlers, your admins and your
+  own server are never blocked. [Runbook](docs/runbooks/auto-block.md).
+- **AI advice on alerts** with your own Gemini or OpenAI key, a daily spend cap and secrets removed first. Advice only.
+- **New signals:** decoy addresses, secrets appearing in logs or public pages, rate-limit pressure, fake search crawlers,
+  outbound connections right after an attack, and (through a [sign-in feed](docs/sign-in-feed.md)) guessed accounts and moved
+  sessions.
+- **Operations:** an On call page, a monthly posture score, a check of your site from outside, a watch for probed CVEs in
+  versions you run, deployment markers, and CEF and OCSF export.
+- Dashboard pages: On call, Signals, Blocks, Posture, AI analysis.
+- `tools/attack-replay.mjs` replays attack shapes against a local copy of your site.
+- Fixed: a test of fail2ban log rotation that could fail on Linux.
+
 ### Upgrading from an earlier checkout
 
 1. `git pull`, then `sudo bash deploy/host-collector/install.sh`: the collector now supplies the auth log.
-2. `docker compose up -d --build`.
+2. `docker compose up -d --build`. Compose now also mounts `/var/lib/security-watchdog/blocks` (empty unless you install
+   auto-block).
 3. In `.env`, delete `HOST_AUTH_LOG` and any `WATCHDOG_OS_AUTH_LOG_PATHS` line. If your log is not `/var/log/auth.log`, see
    [INSTALL step 5](INSTALL.md#5-auth-log-and-your-sign-in-routes).
 4. Delete the logrotate `postrotate` line that recreated the watchdog, if you added it.
@@ -59,5 +77,5 @@ First standalone version. The code moved here from the private repository where 
 
 ### Not working yet
 
-See the [roadmap](docs/ROADMAP.md): AI analysis and automatic actions are not started, the hash chain is not written, and some
-detectors have no reader that can feed them.
+See the [roadmap](docs/ROADMAP.md): the deeper AI analysis and the other automatic actions are not started, the hash chain is
+not written, and some detectors have no reader that can feed them.

@@ -118,8 +118,8 @@ kind:attack-signature -source:198.51.100.4
 
 ## Export
 
-`GET export?dataset=events|alerts|actions|history|report&format=csv|json|md` plus the dataset's filters. The four datasets give
-csv or json; `report` gives json or md. At most 10,000 rows; the `X-Watchdog-Export-Truncated` header says if it was cut. CSV
+`GET export?dataset=events|alerts|actions|history|report&format=csv|json|md|cef|ocsf` plus the dataset's filters. The four
+datasets give csv or json; events and alerts also give `cef` and `ocsf` for a SIEM; `report` gives json or md. At most 10,000 rows; the `X-Watchdog-Export-Truncated` header says if it was cut. CSV
 cells that a spreadsheet could read as a formula are neutralised, secret-shaped values are redacted, and each export is logged.
 
 ## Triage
@@ -166,6 +166,36 @@ never hide a `served`, `server-error` or `unknown` outcome.
 ```
 
 Location comes only from an [offline database file](address-database.md).
+
+## Blocking
+
+| Method and path                    | Body          | Answer                                                                    |
+| ---------------------------------- | ------------- | ------------------------------------------------------------------------- |
+| `GET response`                     |               | Whether auto-block is on, counts, limits and the state of the host helper |
+| `GET response/blocks`              |               | `{ active, history }`                                                     |
+| `POST response/settings`           | `{ enabled }` | Turns auto-block on or off                                                |
+| `POST response/blocks/:id/unblock` |               | Lifts one block                                                           |
+
+## AI advice
+
+| Method and path             | Body                                                                                                                 | Answer                                 |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| `GET ai`                    |                                                                                                                      | Settings, today's use, recent analyses |
+| `POST ai/settings`          | `{ enabled, provider, model, dailyCapUsd, inputUsdPerMillion, outputUsdPerMillion }` (provider `GEMINI` or `OPENAI`) | The new settings                       |
+| `GET ai/analyses/:alertId`  |                                                                                                                      | The stored analysis of one alert       |
+| `POST ai/analyses/:alertId` |                                                                                                                      | Analyses it now                        |
+
+Refusals: `409 AI_DISABLED`, `409 AI_BUSY`, `429 AI_DAILY_CAP`, `404`, and `400 AI_CAP_TOO_SMALL` when the cap cannot pay for
+one analysis at those prices.
+
+## Signals and operations
+
+| Method and path             | Answer                                                                                              |
+| --------------------------- | --------------------------------------------------------------------------------------------------- |
+| `GET signals?window=`       | `24h`, `7d` or `30d`: decoy hits, leaked keys, traffic pressure, bots, sign-ins, sessions, outbound |
+| `GET on-call`               | Watcher state, the open urgent alerts, the last deployment                                          |
+| `GET posture?month=YYYY-MM` | The score of a month with every deduction                                                           |
+| `GET ops-status`            | The outside check, the known weakness watch and recent deployments                                  |
 
 ## Settings routes
 

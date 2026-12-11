@@ -162,10 +162,10 @@ A snapshot, or the auth log copy, older than 2 minutes makes the watcher idle. T
 The collector itself runs on the host, so these are **not** `.env` lines. Set them with
 `sudo systemctl edit security-watchdog-collector` ([INSTALL step 5](../INSTALL.md#5-auth-log-and-your-sign-in-routes)).
 
-| Collector variable               | Default                     | Meaning                                      |
-| -------------------------------- | --------------------------- | -------------------------------------------- |
-| `SECURITY_WATCHDOG_AUTH_LOG`     | `/var/log/auth.log`         | The sign-in log to copy                      |
-| `SECURITY_WATCHDOG_AUTH_LOG_GID` | the group of that log       | Group id that may read the copy              |
+| Collector variable               | Default               | Meaning                         |
+| -------------------------------- | --------------------- | ------------------------------- |
+| `SECURITY_WATCHDOG_AUTH_LOG`     | `/var/log/auth.log`   | The sign-in log to copy         |
+| `SECURITY_WATCHDOG_AUTH_LOG_GID` | the group of that log | Group id that may read the copy |
 
 ## Containers
 
@@ -282,6 +282,48 @@ is what `src/watchers/mcp/feed/` parses: metadata only, never arguments or resul
 | `WATCHDOG_SELF_FAIL2BAN_THRESHOLD`                | `5`                                                                                  | **No effect today**                             |
 | `WATCHDOG_SELF_FAIL2BAN_WINDOW_MS`                | `600000`                                                                             | **No effect today**                             |
 | `WATCHDOG_SELF_FAIL2BAN_BAN_DURATION_MS`          | `3600000`                                                                            | **No effect today**                             |
+
+## Auto-block
+
+Off until an admin turns it on. See [the runbook](runbooks/auto-block.md).
+
+| Variable                       | Default                                                 | Meaning                                                                   |
+| ------------------------------ | ------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `HOST_BLOCK_DIR`               | `/var/lib/security-watchdog/blocks`                     | Compose only: host directory the block list is written to                 |
+| `WATCHDOG_BLOCK_OUTBOX_DIR`    | `/block-outbox`                                         | The same directory as the watchdog sees it                                |
+| `WATCHDOG_CRAWLER_RANGES_FILE` | Compose: `/host/ip-data/crawler-ranges.conf`; else none | Verified search crawler ranges. Missing or empty: nothing is ever blocked |
+
+`WATCHDOG_MONITORED_DOMAINS` is also read: the addresses those names resolve to are never blocked.
+
+## AI analysis
+
+Off until an admin turns it on in the dashboard, where the model, its prices and the daily cap are set.
+
+| Variable                      | Default            | Meaning                                   |
+| ----------------------------- | ------------------ | ----------------------------------------- |
+| `WATCHDOG_AI_GEMINI_API_KEY`  | none               | Your key. Without it Gemini is not usable |
+| `WATCHDOG_AI_OPENAI_API_KEY`  | none               | Your key. Without it OpenAI is not usable |
+| `WATCHDOG_AI_GEMINI_BASE_URL` | the provider's own | An OpenAI-compatible gateway instead      |
+| `WATCHDOG_AI_OPENAI_BASE_URL` | the provider's own | An OpenAI-compatible gateway instead      |
+
+## Signals
+
+| Variable                       | Default         | Meaning                                                                |
+| ------------------------------ | --------------- | ---------------------------------------------------------------------- |
+| `WATCHDOG_AUTH_ACTIVITY_URL`   | none (off)      | Your application's [sign-in feed](sign-in-feed.md)                     |
+| `WATCHDOG_AUTH_ACTIVITY_TOKEN` | none (off)      | Sent as `Authorization: Service <token>`                               |
+| `WATCHDOG_DECOY_LOGIN_PATHS`   | none (off)      | Bait sign-in pages, comma-separated                                    |
+| `WATCHDOG_DECOY_FILE_PATHS`    | none (off)      | Bait file addresses, comma-separated                                   |
+| `WATCHDOG_RESPONSE_SCAN_PATHS` | `/,/robots.txt` | Pages scanned for keys. Runs only when `WATCHDOG_SELF_TEST_URL` is set |
+| `WATCHDOG_RATE_LIMIT_ROUTES`   | none            | `name=/path/prefix` pairs, to name the limit a 429 came from           |
+
+## Operations
+
+| Variable                       | Default    | Meaning                                                                                    |
+| ------------------------------ | ---------- | ------------------------------------------------------------------------------------------ |
+| `WATCHDOG_MONITORED_DOMAINS`   | none (off) | The outside check looks at the first name only. List only a host you own                   |
+| `WATCHDOG_DEPLOY_HISTORY_PATH` | none (off) | A file with one line per release: `<UTC time> <40 hex commit> <services...>`               |
+| `WATCHDOG_APP_LOCKFILE_PATH`   | none       | Your application's `package-lock.json`. Without it package weaknesses are shown as unknown |
 
 ## Only for code that is not started
 

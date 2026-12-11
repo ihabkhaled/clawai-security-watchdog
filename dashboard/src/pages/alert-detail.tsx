@@ -1,5 +1,6 @@
 import type { AlertDetail } from '../api/types';
 import { acknowledgeAlert, getAlertDetail } from '../api/watchdog';
+import { AlertAiCard } from '../components/ai-analysis';
 import { CampaignSummary } from '../components/campaign';
 import { showToast, useAction } from '../components/toast';
 import { AlertTriage } from '../components/triage';
@@ -316,6 +317,7 @@ export function AlertDetailPage({ id }: { id: string }) {
                 <History data={data} />
               </div>
             </div>
+            <AlertAiCard alertId={id} />
             <AlertTriage alertId={id} />
           </>
         )}

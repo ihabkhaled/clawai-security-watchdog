@@ -49,8 +49,12 @@ services:
       # the old file after logrotate, and the watchdog stops seeing sign-ins.
       WATCHDOG_OS_AUTH_LOG_PATHS: ${WATCHDOG_OS_AUTH_LOG_PATHS:-/host/collector/auth.log}
       WATCHDOG_HOST_COLLECTOR_DIR: /host/collector
+      WATCHDOG_CRAWLER_RANGES_FILE: ${WATCHDOG_CRAWLER_RANGES_FILE:-/host/ip-data/crawler-ranges.conf}
     volumes:
       - watchdog-archive:/var/lib/watchdog/archive
+      # Auto-block: the one thing the watchdog writes for the host, a list of addresses. Nothing acts
+      # on it until you install deploy/auto-block, and nothing is listed until an admin turns it on.
+      - ${HOST_BLOCK_DIR:-/var/lib/security-watchdog/blocks}:/block-outbox
       - ${HOST_NGINX_LOG_DIR:-/var/log/nginx}:/host/nginx-logs:ro
       # Written by deploy/host-collector: host snapshots and the copy of the auth log. Empty = the
       # network, host, container, fail2ban and log watchers stay idle or say what is missing.
@@ -63,6 +67,10 @@ services:
       # - /etc/nginx:/host/nginx-running:ro
       # - /srv/myapp/nginx:/host/nginx-committed:ro
       # - /etc/ssl/certs/myapp.crt:/host/tls.crt:ro
+      # Optional: deployment markers and the weakness watch. Set WATCHDOG_DEPLOY_HISTORY_PATH=
+      # /host/deploy/history.log and WATCHDOG_APP_LOCKFILE_PATH=/host/app/package-lock.json.
+      # - /srv/myapp/deploy:/host/deploy:ro
+      # - /srv/myapp/package-lock.json:/host/app/package-lock.json:ro
     healthcheck:
       test:
         - CMD

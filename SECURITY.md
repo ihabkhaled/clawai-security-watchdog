@@ -24,9 +24,10 @@ What it deliberately does not have:
 
 - no Docker socket and no root in the containers;
 - no write access to your application or databases (monitoring users are read-only);
-- no automatic action (it is off, and the code that would act is not started);
-- no outbound calls except to your SMTP server, your webhook, the certificate domains you list, and any feed or session-check URL
-  you configure.
+- no automatic action unless you turn auto-block on. Even then the container only writes a list of addresses; a root helper on
+  the host checks every entry again and can do nothing but ban and unban in its own fail2ban jail;
+- no outbound calls except to your SMTP server, your webhook, the domains you list, any feed or session-check URL you
+  configure, and the AI provider if you turn AI advice on.
 
 ## Hardening checklist
 
@@ -39,6 +40,8 @@ What it deliberately does not have:
 - Do not reuse the admin token, JWT secret or MongoDB password anywhere else.
 - Keep `.env` readable only by its owner (`chmod 600 .env`).
 - The host collector runs as root. Read `deploy/host-collector/` before you install it, and keep its files root-owned.
+- So does the optional block helper: read `deploy/auto-block/` too, and put your own addresses in fail2ban's `ignoreip`.
+- AI advice sends alert text to a third party, after removing what looks like a secret. Redaction is pattern based.
 - It copies the auth log into its folder with mode `0640`. Only root and one group (`adm` by default) can read the copy.
 - Monitoring database users get metadata access only. Never give the watchdog an application or superuser login.
 - Sync the retention archive off the host.

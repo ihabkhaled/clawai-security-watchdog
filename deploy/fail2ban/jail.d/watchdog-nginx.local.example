@@ -12,9 +12,12 @@
 #
 # Add your own office or VPN addresses to ignoreip before you enable anything, so you cannot lock
 # yourself out. bantime.increment needs the database purge age in fail2ban.d/watchdog.local.
+#
+# 172.16.0.0/12 is Docker's private range: the watchdog's own outside-in check reaches nginx from
+# there and asks for files such as /.env, which the scan jail would otherwise ban.
 [DEFAULT]
-ignoreip = 127.0.0.1/8 ::1
-# ignoreip = 127.0.0.1/8 ::1 192.0.2.10
+ignoreip = 127.0.0.1/8 ::1 172.16.0.0/12
+# ignoreip = 127.0.0.1/8 ::1 172.16.0.0/12 192.0.2.10
 
 [watchdog-nginx-scan]
 enabled   = true

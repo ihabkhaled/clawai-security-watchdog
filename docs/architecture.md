@@ -44,34 +44,38 @@ flowchart TD
 
 ## The pieces
 
-| Piece        | What it is                                                                                           |
-| ------------ | ---------------------------------------------------------------------------------------------------- |
-| Service      | A plain Node program (no framework). Entry `src/main.ts`, compiled to `dist/main.js`                 |
-| Watchers     | `src/watchers/<name>/index.ts`, each exporting `start()`. Found by listing the folder, never a list  |
-| Dashboard    | A static web app in its own container. nginx in it proxies `/api/admin/watchdog/` to the service     |
-| MongoDB      | The watchdog's own database                                                                          |
-| Host collector | A small root service on the host that writes snapshots into a folder the container reads           |
+| Piece          | What it is                                                                                          |
+| -------------- | --------------------------------------------------------------------------------------------------- |
+| Service        | A plain Node program (no framework). Entry `src/main.ts`, compiled to `dist/main.js`                |
+| Watchers       | `src/watchers/<name>/index.ts`, each exporting `start()`. Found by listing the folder, never a list |
+| Dashboard      | A static web app in its own container. nginx in it proxies `/api/admin/watchdog/` to the service    |
+| MongoDB        | The watchdog's own database                                                                         |
+| Host collector | A small root service on the host that writes snapshots into a folder the container reads            |
 
 ### Source folders
 
-| Folder                | Does                                                                              |
-| --------------------- | --------------------------------------------------------------------------------- |
-| `src/watchers/`       | The inputs and detectors                                                          |
-| `src/shared/`         | Event bus, Mongo client, logger, feature flags                                    |
-| `src/outcome/`        | What the server answered; redaction of request text                               |
-| `src/alerting/`       | Events become alerts; digest; email; the HTTP routes                              |
-| `src/campaign/`       | Groups one attack run into one alert                                              |
-| `src/triage/`         | Notes, snooze, resolve, bulk acknowledge, suppression rules                       |
-| `src/notify/`         | Webhook, quiet hours, reminders, weekly report                                    |
-| `src/explorer/`       | Search, filters, severity classes, verdicts, export                               |
-| `src/dashboard/`      | The summary numbers                                                               |
-| `src/ip-intel/`       | Address profile from our own data plus an offline address file                    |
-| `src/catalog/`        | One guidance entry per detector kind, used by the API, the email and the docs     |
-| `src/self-test/`      | A harmless known-bad request through your real edge                               |
-| `src/self-protection/`| Watcher heartbeats, the heartbeat endpoint, the (unused) hash chain               |
-| `src/retention/`      | Archive, then delete                                                              |
-| `src/admin-settings/` | Settings routes under `/watchdog/admin/*` (not routed by the dashboard)           |
-| `src/ai-analysis/`, `src/auto-action/`, `src/sandbox/` | Code that exists but is **not started**          |
+| Folder                                                 | Does                                                                            |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------- |
+| `src/watchers/`                                        | The inputs and detectors                                                        |
+| `src/shared/`                                          | Event bus, Mongo client, logger, feature flags                                  |
+| `src/outcome/`                                         | What the server answered; redaction of request text                             |
+| `src/alerting/`                                        | Events become alerts; digest; email; the HTTP routes                            |
+| `src/campaign/`                                        | Groups one attack run into one alert                                            |
+| `src/triage/`                                          | Notes, snooze, resolve, bulk acknowledge, suppression rules                     |
+| `src/notify/`                                          | Webhook, quiet hours, reminders, weekly report                                  |
+| `src/explorer/`                                        | Search, filters, severity classes, verdicts, export                             |
+| `src/dashboard/`                                       | The summary numbers                                                             |
+| `src/ip-intel/`                                        | Address profile from our own data plus an offline address file                  |
+| `src/catalog/`                                         | One guidance entry per detector kind, used by the API, the email and the docs   |
+| `src/self-test/`                                       | A harmless known-bad request through your real edge                             |
+| `src/signals/`                                         | Decoy addresses, leaked keys, traffic pressure, sign-ins and sessions, outbound |
+| `src/response/`                                        | Blocks the address behind a confirmed attack (off by default)                   |
+| `src/ai-alerts/`                                       | AI advice on an alert (off by default)                                          |
+| `src/operations/`                                      | On call, posture score, outside check, known weakness watch, deployments, SIEM  |
+| `src/self-protection/`                                 | Watcher heartbeats, the heartbeat endpoint, the (unused) hash chain             |
+| `src/retention/`                                       | Archive, then delete                                                            |
+| `src/admin-settings/`                                  | Settings routes under `/watchdog/admin/*` (not routed by the dashboard)         |
+| `src/ai-analysis/`, `src/auto-action/`, `src/sandbox/` | Code that exists but is **not started**                                         |
 
 ## Step by step
 
@@ -141,10 +145,21 @@ rule with an expiry. A rule can never cover a served, server-error or unknown ou
 
 The admin API reads the collections and builds the summary and address pages. See the [API reference](api-reference.md).
 
-## Records of actions
+## Actions
 
-The watchdog bans nothing. fail2ban on the host bans; the fail2ban watcher records each ban as an event and a row in
-`watchdog_actions`.
+fail2ban on the host bans on its own rules; the fail2ban watcher records each ban as an event and a row in `watchdog_actions`.
+
+The watchdog's own auto-block is off by default. When an admin turns it on:
+
+```mermaid
+flowchart LR
+    BUS[confirmed web attack] --> S[auto-block: every protection check]
+    S --> F[requests.json in one shared folder]
+    F --> H[root helper on the host: checks again]
+    H --> J[fail2ban jail watchdog-block, 24 h]
+```
+
+The container never touches the firewall. See [the runbook](runbooks/auto-block.md).
 
 ## Self-protection
 
@@ -160,10 +175,12 @@ The watchdog bans nothing. fail2ban on the host bans; the fail2ban watcher recor
 and the verification exist, but **no running code appends to the chain**. It is empty, and an empty chain verifies as valid. It
 proves nothing about your stored events today.
 
-## The AI pipeline
+## AI
 
-`src/ai-analysis`, `src/auto-action` and `src/sandbox` exist, but `src/main.ts` does not start them. No AI verdict is produced,
-nothing is sent to a model, and no automatic action runs.
+`src/ai-alerts` can write advice about an alert, once an admin turns it on and a key is set. Secrets are removed from what is
+sent, spend is capped per day, and the answer is only stored and shown: nothing reads it to act.
+
+`src/ai-analysis`, `src/auto-action` and `src/sandbox` exist, but `src/main.ts` does not start them.
 
 ## Retention
 
@@ -175,16 +192,16 @@ never removed.
 
 ## Design decisions
 
-| Decision                                         | Why                                                                                     |
-| ------------------------------------------------ | --------------------------------------------------------------------------------------- |
-| Own database                                     | A monitor that shares your application's database can be silenced by whoever breaks in  |
-| No Docker socket; a host collector instead       | The socket is root on the host. A compromised watchdog must not get it                  |
-| Read-only database users                         | Metadata only: no tables, no keys, no documents                                         |
-| A blind watcher says it is blind                 | A stale or missing input is "idle" with a reason, never "all fine"                      |
-| Automatic actions off                            | A false positive that can act on its own is worse than the thing it was meant to catch  |
-| Allow-lists are exact                            | An error or an unknown value still alerts                                               |
-| Search is MongoDB, not a search server           | One fewer stateful service to run and secure                                            |
-| Address data is an offline file                  | No attacker or visitor address is sent to a third party                                 |
+| Decision                                     | Why                                                                                    |
+| -------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Own database                                 | A monitor that shares your application's database can be silenced by whoever breaks in |
+| No Docker socket; a host collector instead   | The socket is root on the host. A compromised watchdog must not get it                 |
+| Read-only database users                     | Metadata only: no tables, no keys, no documents                                        |
+| A blind watcher says it is blind             | A stale or missing input is "idle" with a reason, never "all fine"                     |
+| Acting is off by default, and only rules act | A false positive that can act on its own is worse than the thing it was meant to catch |
+| Allow-lists are exact                        | An error or an unknown value still alerts                                              |
+| Search is MongoDB, not a search server       | One fewer stateful service to run and secure                                           |
+| Address data is an offline file              | No attacker or visitor address is sent to a third party                                |
 
 ## What the watchdog cannot see
 

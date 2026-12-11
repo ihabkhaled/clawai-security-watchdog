@@ -67,8 +67,12 @@ jobs:
           persist-credentials: false
       - name: Host collector tests
         run: python3 -I -m unittest discover -s deploy/host-collector -v
+      - name: Auto-block helper tests
+        run: python3 -I -m unittest discover -s deploy/auto-block -v
+      - name: Attack replay tests
+        run: node --test tools/attack-replay.test.mjs
       - name: Shell scripts
-        run: shellcheck deploy/db-provision/provision.sh deploy/db-provision/redis-monitor-entrypoint.sh deploy/host-collector/install.sh
+        run: shellcheck deploy/db-provision/provision.sh deploy/db-provision/redis-monitor-entrypoint.sh deploy/host-collector/install.sh deploy/auto-block/install.sh
       - name: Compose file
         env:
           WATCHDOG_MONGO_PASSWORD: ci-only-not-used
@@ -79,6 +83,7 @@ jobs:
             '  include /etc/nginx/security-watchdog/security-watchdog-http.conf;' \
             '  server {' '    listen 8088;' \
             '    include /etc/nginx/security-watchdog/security-watchdog-server.conf;' \
+            '    include /etc/nginx/security-watchdog/security-watchdog-decoys.conf;' \
             '  }' '}' > "$RUNNER_TEMP/nginx.conf"
           docker run --rm \
             -v "$PWD/deploy/nginx:/etc/nginx/security-watchdog:ro" \
@@ -103,7 +108,8 @@ jobs:
           export HOST_NGINX_LOG_DIR="$RUNNER_TEMP/nginx-logs"
           export HOST_COLLECTOR_DIR="$RUNNER_TEMP/collector"
           export HOST_IP_DATA_DIR="$RUNNER_TEMP/ip-data"
-          mkdir -p "$HOST_NGINX_LOG_DIR" "$HOST_COLLECTOR_DIR" "$HOST_IP_DATA_DIR"
+          export HOST_BLOCK_DIR="$RUNNER_TEMP/blocks"
+          mkdir -p "$HOST_NGINX_LOG_DIR" "$HOST_COLLECTOR_DIR" "$HOST_IP_DATA_DIR" "$HOST_BLOCK_DIR"
           docker compose up -d --wait --wait-timeout 180 || { docker compose logs; exit 1; }
           curl --fail --silent --output /dev/null http://127.0.0.1:8080/
           docker compose down -v

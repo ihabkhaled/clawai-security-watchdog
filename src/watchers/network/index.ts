@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { emitWatchdogEvent, type WatchdogDomain, type WatchdogEvent } from '../../shared/event-bus';
 import { reportWatcherActive } from '../../self-protection/watcher-reporter';
 import { logger } from '../../shared/logger';
+import { sharedOutboundWatch, type OutboundWatch } from '../../signals/outbound/outbound-watch';
 
 import {
   loadHostCollectorDir,
@@ -42,6 +43,8 @@ export interface NetworkWatcherOptions {
   resolveHost?: HostResolver;
   /** Overrides how a finding is published. Defaults to `emitWatchdogEvent`. Test hook. */
   publish?: (event: WatchdogEvent) => void;
+  /** New destinations right after an attack. Test hook. */
+  outboundWatch?: Pick<OutboundWatch, 'observe'>;
 }
 
 interface RunningWatcher {
@@ -132,15 +135,16 @@ export async function runNetworkCheckOnce(options: NetworkWatcherOptions = {}): 
       options.resolveHost ?? resolveWithDns,
       nowMs,
     );
-    for (const connection of detectOutboundAnomalies(
+    const unexpected = detectOutboundAnomalies(
       snapshot.connections.filter((c) => config.monitoredContainers.includes(c.containerName)),
       config.egressAllowedContainers.map((containerPattern) => ({
         containerPattern,
         reason: 'allowed by configuration',
       })),
-    )) {
+    ).filter((connection) => !watcherState.egressAllowed.allows(connection));
+    await (options.outboundWatch ?? sharedOutboundWatch).observe(unexpected, nowMs, publish);
+    for (const connection of unexpected) {
       const key = `out:${connection.containerName}:${connection.remoteAddress}:${connection.remotePort}`;
-      if (watcherState.egressAllowed.allows(connection)) continue;
       if (!shouldReport(key, nowMs)) continue;
       publish(
         buildEvent(
