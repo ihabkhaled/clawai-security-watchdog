@@ -35,6 +35,9 @@ This reads them all the time, and answers the first question you have about an a
   at once.
 - One scan run is one alert, not two hundred. Background noise is grouped, never silently dropped.
 - Email and webhook, with a daily digest for low alerts.
+- It guards itself: every stored event goes into a hash chain that shows later edits, the admin API limits requests and refuses
+  token guessers for an hour, and an outside uptime monitor can ask one public question,
+  [is the watchdog ok?](INSTALL.md#watch-the-watchdog-from-outside)
 - A dashboard with search, triage, export (also CEF and OCSF for a SIEM) and guidance for every kind of alert.
 - An **On call** page that shows only what needs a person now, and a monthly **posture score** that names every point lost.
 - Least privilege: no Docker socket, no root containers, read-only database users, nothing published to the internet.
@@ -45,8 +48,8 @@ This reads them all the time, and answers the first question you have about an a
   search crawlers or your admins' addresses, and blocks nothing when unsure.
   [How it works and how to install it](docs/runbooks/auto-block.md).
 - **AI advice on alerts**, with your own Gemini or OpenAI key and a daily spend cap. Secrets are removed before anything is
-  sent. It only writes text: it can never block, change or close anything.
-  [Set it up](INSTALL.md#ai-advice-on-alerts).
+  sent. It only writes text: it can never block, change or close anything. The explanation is also printed in the alert
+  email. [Set it up](INSTALL.md#ai-advice-on-alerts).
 
 Until then it blocks nobody and sends nothing to any model.
 
@@ -60,13 +63,13 @@ Read this before you rely on it.
 - **Sign-in and session checks need your application** to serve a [small feed](docs/sign-in-feed.md).
 - **Auto-block is new here.** Its code is tested, but the installer in this repository has had no run on a real server yet.
   Run it with `--check` and watch the first blocks.
-- **The tamper-evident log is not written.** The hash chain code exists, but nothing appends to it. Someone who can edit the
-  database can edit history.
+- **The tamper-evident log has a limit.** An edited, removed or truncated event is noticed. Someone who can write to the
+  watchdog's database and rewrites both the chain and its marks is not. Actions (such as fail2ban bans) are not chained.
 - **Some detectors cannot fire** with the readers that ship: failed Postgres and MongoDB logins, "database exposed to the
-  internet", sensitive-table access, and several MCP checks.
+  internet", and several MCP checks.
 - **Dependency vulnerability scanning does nothing** in the shipped container (no scanner is installed in it). The known
   weakness watch only covers the CVEs it can recognise a probe for.
-- **The admin API has no rate limit.** Keep it private.
+- **The admin API limit and ban are kept in memory** and a restart clears them. Keep the API private anyway.
 - **Request bodies are not seen.** An attack inside a POST body is invisible.
 - **Run it on Linux.** Log folders mounted from the Docker host work, also after rotation. A Windows folder mounted through
   Docker Desktop has not been tested.

@@ -29,13 +29,22 @@ curl -s -H "Authorization: Bearer $WATCHDOG_ADMIN_TOKEN" http://127.0.0.1:8080/a
 
 ## Without authentication
 
-| Route                   | Answer                                                                                                                       |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/v1/health`    | `200` while the process serves requests. No data. Used by the container health check                                         |
-| `GET /health/heartbeat` | Whether every expected watcher is reporting; `503` if not. Rate limited per connecting address. Not proxied by the dashboard |
+| Route                      | Answer                                                                                                                                                                          |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/v1/health`       | `200` while the process serves requests. No data. Used by the container health check                                                                                            |
+| `GET /health/heartbeat`    | Whether every expected watcher is reporting and the hash chain verifies and is being written, with the reason; `503` if not. Not proxied by the dashboard                       |
+| `GET /health/public-check` | The same verdict as `{"ok":true}` (`200`) or `{"ok":false}` (`503`) and nothing else, cached 30 seconds. The dashboard serves it as `/watchdog-check`. `429` if asked too often |
 
 A path containing `..`, a backslash or an encoded dot or slash is refused with `404`. A request target that is not a URL
 (for example `//[`) is answered `400`.
+
+## Request limit
+
+Every admin route answers `429` with `Retry-After` past 120 requests a minute from one address without a valid token
+(`RATE_LIMITED`), or ten times that for a signed-in caller. Five wrong tokens in 10 minutes refuse that address for an hour
+(`TEMPORARILY_BANNED`) and raise `watchdog-admin-forged-token`. The right admin token (in `jwt` mode, any token signed with your
+secret, expired or not) is never counted and never banned. The numbers are
+[settings](configuration.md#self-protection).
 
 ## Alerts and events
 
@@ -175,6 +184,15 @@ Location comes only from an [offline database file](address-database.md).
 | `GET response/blocks`              |               | `{ active, history }`                                                     |
 | `POST response/settings`           | `{ enabled }` | Turns auto-block on or off                                                |
 | `POST response/blocks/:id/unblock` |               | Lifts one block                                                           |
+
+## Sensitive name flagging
+
+| Method and path              | Body          | Answer                                                        |
+| ---------------------------- | ------------- | ------------------------------------------------------------- |
+| `GET row-flagging`           |               | `{ enabled, updatedAt, updatedByUserId }`                     |
+| `POST row-flagging/settings` | `{ enabled }` | Saves the switch; the Postgres watcher applies it within 30 s |
+
+Until somebody saves it, the watcher follows `WATCHDOG_POSTGRES_ROW_LEVEL_FLAGGING_ENABLED`.
 
 ## AI advice
 

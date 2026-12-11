@@ -88,6 +88,21 @@ describe('blocks', () => {
   });
 });
 
+describe('watcher status', () => {
+  it('shows the sensitive-name flagging switch and turns it on', async () => {
+    mockApi({
+      '/heartbeats': [],
+      '/row-flagging': { enabled: false, updatedAt: null, updatedByUserId: null },
+    });
+    open('/heartbeats');
+    await screen.findByText('Flagging of sensitive database names is off');
+    click('Turn on');
+    await waitFor(() =>
+      expect(posts).toContainEqual({ url: '/row-flagging/settings', body: { enabled: true } }),
+    );
+  });
+});
+
 describe('AI analysis', () => {
   it('saves the settings', async () => {
     mockApi({

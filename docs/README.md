@@ -13,6 +13,7 @@
 - [Runbook: alert triage](runbooks/alert-triage.md): did the attack succeed?
 - [Runbook: an attack was served](runbooks/served-attack.md)
 - [Runbook: automatic blocking](runbooks/auto-block.md): install, undo, switch off
+- [Runbook: the hash chain is broken](runbooks/broken-hash-chain.md)
 - [Detector catalog](../src/catalog/detector-catalog.md): every alert kind in plain words
 - [Glossary](glossary.md)
 - [FAQ](faq.md)

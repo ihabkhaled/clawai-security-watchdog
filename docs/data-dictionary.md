@@ -7,37 +7,38 @@ How data moves between these collections: [architecture](architecture.md).
 
 ## Collections
 
-| Collection                       | One row is                                    | Written by                       | Expires                 |
-| -------------------------------- | --------------------------------------------- | -------------------------------- | ----------------------- |
-| `watchdog_events`                | One thing a watcher saw                       | every watcher                    | Archived, then deleted  |
-| `watchdog_alerts`                | One thing an admin should look at             | alerting                         | Never                   |
-| `watchdog_actions`               | One action taken (today: by fail2ban)         | fail2ban watcher                 | Archived, then deleted  |
-| `watchdog_findings`              | A remembered baseline entry                   | log, host and cert-vuln watchers | Baselines never         |
-| `watchdog_heartbeat_history`     | A watcher's state at one moment               | HTTP server                      | TTL index               |
-| `watchdog_alert_triage`          | Notes, snooze and resolution of one alert     | triage                           | Never                   |
-| `watchdog_suppressions`          | One "do not tell me about this" rule          | triage                           | Rules expire; rows stay |
-| `watchdog_triage_audit`          | Who changed what in triage                    | triage                           | Never                   |
-| `watchdog_notify_state`          | When the digest and weekly report last went   | notifications                    | Two documents           |
-| `watchdog_log_chain`             | One link of a tamper-evident hash chain       | **nothing today**                | Never                   |
-| `watchdog_mcp_feed_cursor`       | Where the MCP feed was read up to             | MCP watcher                      | Single document         |
-| `watchdog_settings`              | The two admin switches                        | admin settings                   | Single document         |
-| `watchdog_model_config`          | The model choice for one AI role              | admin settings                   | Never                   |
-| `watchdog_blocks`                | One block, or one refusal to block            | auto-block                       | Never                   |
-| `watchdog_admin_addresses`       | An address an admin used                      | auto-block                       | 8 days                  |
-| `watchdog_response_settings`     | Whether auto-block is on                      | auto-block                       | Single document         |
-| `watchdog_ai_settings`           | AI on or off, model, prices, daily cap        | AI advice                        | Single document         |
-| `watchdog_ai_usage`              | Calls and cost of one day                     | AI advice                        | Never                   |
-| `watchdog_ai_analyses`           | The AI text about one alert                   | AI advice                        | Never                   |
-| `watchdog_traffic_rollups`       | Counts of bots and rate-limited requests      | signals                          | 31 days                 |
-| `watchdog_sign_ins`              | One sign-in from your feed (masked account)   | signals                          | 31 days                 |
-| `watchdog_session_changes`       | A session that moved                          | signals                          | 31 days                 |
-| `watchdog_session_origins`       | Where a session was last used from            | signals                          | 31 days                 |
-| `watchdog_outbound_destinations` | An address your server has connected out to   | signals                          | 90 days                 |
-| `watchdog_signal_state`          | Where the feed was read up to, last page scan | signals                          | A few documents         |
-| `watchdog_deployments`           | One release from your deploy history          | operations                       | Never                   |
-| `watchdog_posture_months`        | The score of one month                        | operations                       | Never                   |
-| `watchdog_exposure_state`        | The last outside check                        | operations                       | Single document         |
-| `watchdog_exploit_watch`         | Which probed weaknesses affect you            | operations                       | Single document         |
+| Collection                       | One row is                                    | Written by                       | Expires                  |
+| -------------------------------- | --------------------------------------------- | -------------------------------- | ------------------------ |
+| `watchdog_events`                | One thing a watcher saw                       | every watcher                    | Archived, then deleted   |
+| `watchdog_alerts`                | One thing an admin should look at             | alerting                         | Never                    |
+| `watchdog_actions`               | One action taken (today: by fail2ban)         | fail2ban watcher                 | Archived, then deleted   |
+| `watchdog_findings`              | A remembered baseline entry                   | log, host and cert-vuln watchers | Baselines never          |
+| `watchdog_heartbeat_history`     | A watcher's state at one moment               | HTTP server                      | TTL index                |
+| `watchdog_alert_triage`          | Notes, snooze and resolution of one alert     | triage                           | Never                    |
+| `watchdog_suppressions`          | One "do not tell me about this" rule          | triage                           | Rules expire; rows stay  |
+| `watchdog_triage_audit`          | Who changed what in triage                    | triage                           | Never                    |
+| `watchdog_notify_state`          | When the digest and weekly report last went   | notifications                    | Two documents            |
+| `watchdog_log_chain`             | One link of a tamper-evident hash chain       | self-protection                  | About the newest 200,000 |
+| `watchdog_log_chain_marks`       | Where the chain starts and how far it got     | self-protection                  | Single document          |
+| `watchdog_mcp_feed_cursor`       | Where the MCP feed was read up to             | MCP watcher                      | Single document          |
+| `watchdog_settings`              | The two admin switches                        | admin settings                   | Single document          |
+| `watchdog_model_config`          | The model choice for one AI role              | admin settings                   | Never                    |
+| `watchdog_blocks`                | One block, or one refusal to block            | auto-block                       | Never                    |
+| `watchdog_admin_addresses`       | An address an admin used                      | auto-block                       | 8 days                   |
+| `watchdog_response_settings`     | Whether auto-block is on                      | auto-block                       | Single document          |
+| `watchdog_ai_settings`           | AI on or off, model, prices, daily cap        | AI advice                        | Single document          |
+| `watchdog_ai_usage`              | Calls and cost of one day                     | AI advice                        | Never                    |
+| `watchdog_ai_analyses`           | The AI text about one alert                   | AI advice                        | Never                    |
+| `watchdog_traffic_rollups`       | Counts of bots and rate-limited requests      | signals                          | 31 days                  |
+| `watchdog_sign_ins`              | One sign-in from your feed (masked account)   | signals                          | 31 days                  |
+| `watchdog_session_changes`       | A session that moved                          | signals                          | 31 days                  |
+| `watchdog_session_origins`       | Where a session was last used from            | signals                          | 31 days                  |
+| `watchdog_outbound_destinations` | An address your server has connected out to   | signals                          | 90 days                  |
+| `watchdog_signal_state`          | Where the feed was read up to, last page scan | signals                          | A few documents          |
+| `watchdog_deployments`           | One release from your deploy history          | operations                       | Never                    |
+| `watchdog_posture_months`        | The score of one month                        | operations                       | Never                    |
+| `watchdog_exposure_state`        | The last outside check                        | operations                       | Single document          |
+| `watchdog_exploit_watch`         | Which probed weaknesses affect you            | operations                       | Single document          |
 
 "Archived, then deleted" means the retention job writes a compressed copy under `WATCHDOG_OFFSITE_ARCHIVE_PATH` first, and
 deletes only after that write succeeds. Age is `WATCHDOG_RETENTION_DAYS` (default 90).
@@ -260,10 +261,26 @@ Append only: `id`, `action` (`note-added`, `snoozed`, `resolved`, `bulk-acknowle
 
 ## `watchdog_log_chain`
 
-**Empty today: no running code appends to it.** See [architecture](architecture.md#hash-chain-built-but-not-written).
+One entry per stored event. See [architecture](architecture.md#hash-chain).
 
-Planned fields: `seq`, `kind` (`watchdog-event` or `watchdog-action`), `recordedAt`, `payload`, `prevHash`, `hash` (SHA-256 over
-the other fields).
+| Field        | Meaning                                                               |
+| ------------ | --------------------------------------------------------------------- |
+| `seq`        | Position, no gaps (unique index). Pruning removes the lowest          |
+| `kind`       | `watchdog-event` or `watchdog-action` (only events are written today) |
+| `recordedAt` | When the entry was written                                            |
+| `payload`    | For an event: `eventId`, `domain`, `severity`, `detectedAt`, `digest` |
+| `prevHash`   | Hash of the entry before (64 zeros for the very first)                |
+| `hash`       | SHA-256 over `seq`, `kind`, `recordedAt`, `payload`, `prevHash`       |
+
+## `watchdog_log_chain_marks`
+
+| Field           | Meaning                                    |
+| --------------- | ------------------------------------------ |
+| `_id`           | `chain-marks`                              |
+| `startSeq`      | First position still kept                  |
+| `startPrevHash` | The `prevHash` that first entry must carry |
+| `headSeq`       | Highest position ever written              |
+| `headHash`      | Its hash                                   |
 
 ## `watchdog_mcp_feed_cursor`
 
@@ -274,7 +291,9 @@ One document: `_id`, `invocations` (cursor of the tool-call stream), `servers` (
 | Field                         | Meaning                                                                                      |
 | ----------------------------- | -------------------------------------------------------------------------------------------- |
 | `_id`                         | Fixed singleton id                                                                           |
-| `rowLevelFlaggingEnabled`     | Admin switch, default false. The Postgres watcher reads the environment variable, not this   |
+| `rowLevelFlaggingEnabled`     | Admin switch (dashboard, Watcher status page). The Postgres watcher uses it once saved       |
+| `rowLevelFlaggingSetAt`       | When an admin saved the switch. Absent: the watcher uses the environment variable            |
+| `rowLevelFlaggingSetByUserId` | Who saved it                                                                                 |
 | `autoActionEnabled`           | Admin switch, default false. The executor is not started, and reads the environment variable |
 | `autoActionConfirmedByUserId` | Who confirmed turning it on                                                                  |
 | `autoActionConfirmedAt`       | When                                                                                         |

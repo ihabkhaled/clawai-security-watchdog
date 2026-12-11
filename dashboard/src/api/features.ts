@@ -54,6 +54,15 @@ export const getBlocks = () =>
 export const setAutoBlock = (enabled: boolean) => postJson('/response/settings', { enabled });
 export const unblock = (blockId: string) => postJson(`/response/blocks/${id(blockId)}/unblock`);
 
+export interface RowFlagging {
+  enabled: boolean;
+  updatedAt: string | null;
+  updatedByUserId: string | null;
+}
+
+export const getRowFlagging = () => read<RowFlagging>('/row-flagging', ['enabled', 'updatedAt']);
+export const setRowFlagging = (enabled: boolean) => postJson('/row-flagging/settings', { enabled });
+
 export interface AiSettings {
   enabled: boolean;
   provider: string;

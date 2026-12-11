@@ -1,7 +1,9 @@
+import { getRowFlagging, setRowFlagging, type RowFlagging } from '../api/features';
 import type { HistoryItem } from '../api/types';
 import { listHeartbeats, searchHistory } from '../api/watchdog';
 import { ExportButtons } from '../components/export-buttons';
 import { TableBody, Toolbar, useTable } from '../components/table';
+import { useAction } from '../components/toast';
 import { Badge, QueryView, Section, Segmented, SeverityBadge, Time } from '../components/ui';
 import { watcherRows } from '../lib/domain';
 import { labelOf } from '../lib/format';
@@ -54,7 +56,10 @@ function Current() {
                       <Time value={row.lastHeartbeatAt} />
                     )}
                     {row.intervalSeconds === null ? null : (
-                      <span className="muted small"> every {Math.round(row.intervalSeconds)} s</span>
+                      <span className="muted small">
+                        {' '}
+                        every {Math.round(row.intervalSeconds)} s
+                      </span>
                     )}
                   </span>
                 </td>
@@ -128,6 +133,44 @@ function HistoryTable() {
   );
 }
 
+function RowFlaggingSwitch({ data, onChanged }: { data: RowFlagging; onChanged: () => void }) {
+  const action = useAction();
+  const toggle = async (): Promise<void> => {
+    const ok = await action.run(
+      () => setRowFlagging(!data.enabled),
+      'Setting saved.',
+      'Could not save the setting.',
+    );
+    if (ok) onChanged();
+  };
+  return (
+    <div className="card">
+      <div className="row">
+        <span className="strong">
+          Flagging of sensitive database names is {data.enabled ? 'on' : 'off'}
+        </span>
+        <span className="grow" />
+        <button type="button" disabled={action.isPending} onClick={() => void toggle()}>
+          {data.enabled ? 'Turn off' : 'Turn on'}
+        </button>
+      </div>
+      <p className="muted">
+        Raises an alert when a Postgres query names a table or column such as password, token or
+        card. Only the names are recorded, never the data in them. A change applies within a minute.
+      </p>
+    </div>
+  );
+}
+
+function RowFlaggingCard() {
+  const query = useQuery('row-flagging', getRowFlagging, { keepPrevious: true });
+  return (
+    <QueryView query={query} loading="Loading the setting..." failed="Could not load the setting.">
+      {(data) => <RowFlaggingSwitch data={data} onChanged={query.reload} />}
+    </QueryView>
+  );
+}
+
 export function Heartbeats() {
   const { params } = useLocation();
   const view = params.get('view') === 'history' ? 'history' : 'current';
@@ -148,7 +191,14 @@ export function Heartbeats() {
           navigate(next === 'history' ? '/heartbeats?view=history' : '/heartbeats', true)
         }
       />
-      {view === 'history' ? <HistoryTable /> : <Current />}
+      {view === 'history' ? (
+        <HistoryTable />
+      ) : (
+        <>
+          <Current />
+          <RowFlaggingCard />
+        </>
+      )}
     </Section>
   );
 }

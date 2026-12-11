@@ -812,10 +812,21 @@ Hostile activity with no sign that it worked.
 
 - Watcher: db-postgres
 - Dashboard severity: stored as confirmed-threat: high; stored as suspicious: medium; stored as info: low.
-- What it means: A query used a table or column whose name suggests passwords, tokens or card data. This check is off unless an administrator turns it on, and it needs a source that lists the names a query touched.
+- What it means: A query used a table or column whose name suggests passwords, tokens or card data. This check is off unless an administrator turns it on. Only the names in the statement are read, never row data.
 - Common false alarms: Normal sign-in and billing code uses these tables all the time.
 - What to check: Find which service and query it was.
 - When to act: When a person or an unknown service ran it.
+
+### `watchdog-admin-forged-token`
+
+**Forged sign-in tokens against the watchdog**
+
+- Watcher: network
+- Dashboard severity: stored as confirmed-threat: high; stored as suspicious: medium; stored as info: low.
+- What it means: One address sent several wrong tokens to the watchdog admin API (not the admin token, or in jwt mode not signed with your secret). The watchdog refuses it for an hour (by default); a real admin sign-in is never refused.
+- Common false alarms: Somebody still using a token from before it or the signing secret was changed, or mistyping it. It stops after signing in with the right one.
+- What to check: Look at the address and what else it did in the web log.
+- When to act: When the address also probes other pages, or it keeps returning after the ban ends.
 
 ### `fail2ban-ban`
 

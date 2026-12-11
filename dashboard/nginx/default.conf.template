@@ -20,12 +20,28 @@ server {
         set $watchdog_upstream "${WATCHDOG_UPSTREAM}";
         proxy_pass $watchdog_upstream;
         proxy_set_header Host $host;
+        # The watchdog limits requests and bans token guessers by this address.
+        proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $remote_addr;
         proxy_set_header X-Forwarded-Proto $scheme;
         proxy_connect_timeout 5s;
         # Exports of 10,000 rows take a while.
         proxy_read_timeout 120s;
         client_max_body_size 32k;
+    }
+
+    # The one view that is safe to publish, for an outside uptime monitor: {"ok":true} (200) or
+    # {"ok":false} (503) and nothing else. INSTALL.md says how to give it a public address.
+    location = /watchdog-check {
+        set $watchdog_upstream "${WATCHDOG_UPSTREAM}";
+        rewrite ^ /health/public-check? break;
+        proxy_pass $watchdog_upstream;
+        proxy_set_header Host $host;
+        # Your own nginx in front sets this to the monitor's address. Empty means it is not sent.
+        proxy_set_header X-Real-IP $http_x_real_ip;
+        proxy_connect_timeout 5s;
+        proxy_read_timeout 10s;
+        client_max_body_size 1k;
     }
 
     # Nothing else of the service is reachable through the dashboard.

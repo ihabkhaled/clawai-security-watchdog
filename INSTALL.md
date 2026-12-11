@@ -371,6 +371,9 @@ Then open **AI analysis** in the dashboard, choose the model, enter its prices, 
 on. At most 200 calls a day whatever the prices say. Secrets are removed before anything is sent, but the alert text does
 leave your server. The AI cannot block, change or close anything.
 
+With email on, the alert email and its reminder include the explanation, marked as advice. The email waits at most 10 seconds
+for it and then leaves without it. The digest and the webhook do not carry it.
+
 ### Decoy addresses
 
 Bait that none of your pages links to. Anyone asking for it is looking for something to break into.
@@ -419,6 +422,49 @@ WATCHDOG_DEPLOY_HISTORY_PATH=/host/deploy/history.log
 WATCHDOG_APP_LOCKFILE_PATH=/host/app/package-lock.json
 ```
 
+### Watch the watchdog from outside
+
+A watchdog that was stopped or silenced cannot tell you. The dashboard serves one answer that is safe to publish,
+`/watchdog-check`:
+
+| Answer             | Meaning                                                                        |
+| ------------------ | ------------------------------------------------------------------------------ |
+| `200 {"ok":true}`  | Every watcher is reporting, the event hash chain verifies and is being written |
+| `503 {"ok":false}` | One of those is false, or the service could not find out                       |
+| `429`              | Asked too often                                                                |
+| `502`, no answer   | The watchdog or your nginx is down                                             |
+
+It never says which watcher or why. To give it a public address, add to your own nginx. In the `http {}` block:
+
+```nginx
+limit_req_zone $binary_remote_addr zone=watchdog_check:1m rate=12r/m;
+```
+
+and in the `server {}` block of your site:
+
+```nginx
+location = /watchdog-check {
+    limit_req zone=watchdog_check burst=10 nodelay;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_pass http://127.0.0.1:8080/watchdog-check;
+}
+```
+
+Only that exact path: never proxy the whole dashboard port this way. If nginx runs in Docker, reach the dashboard container
+over a shared network instead of `127.0.0.1`.
+
+Then, at an outside uptime service, add a keyword monitor on `https://your-domain.example/watchdog-check` that alerts when
+`"ok":true` is missing, to an address that does not depend on this server.
+
+For the reason behind a `503`, ask on the server:
+
+```bash
+docker compose exec watchdog node -e "fetch('http://127.0.0.1:4100/health/heartbeat').then(r=>r.text()).then(console.log)"
+```
+
+A watcher that is idle by design (nothing configured) counts as alive. If `reason` is about the hash chain, read
+[the runbook](docs/runbooks/broken-hash-chain.md).
+
 ## Keep it healthy
 
 - **Update:** `git pull && docker compose up -d --build`. Run `install.sh` again if `deploy/host-collector/` or
@@ -426,7 +472,8 @@ WATCHDOG_APP_LOCKFILE_PATH=/host/app/package-lock.json
 - **Changed `.env`?** `docker compose up -d`. A restart alone does not reload it.
 - **Backups:** events are archived to the `watchdog-archive` volume before they are deleted (90 days). That is on the same disk:
   sync it somewhere else.
-- **Dead man's switch:** if the server dies, the watchdog dies with it. Use an outside uptime monitor on your site.
+- **Dead man's switch:** if the server dies, the watchdog dies with it. Use an outside uptime monitor on your site, and on
+  the [watchdog itself](#watch-the-watchdog-from-outside).
 - **Remove:** first disconnect every database container you connected in step 8, or the network cannot be deleted:
   `docker network disconnect security-watchdog_app myapp-db`. Then `docker compose down` (add `-v` to delete all data),
   `sudo systemctl disable --now security-watchdog-collector` (and `security-watchdog-blocker`, if installed, plus

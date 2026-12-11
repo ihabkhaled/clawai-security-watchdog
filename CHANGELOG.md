@@ -7,6 +7,23 @@ releases. Until 1.0, anything may change between versions.
 
 First standalone version. The code moved here from the private repository where it was built.
 
+### Self-protection, an outside check and AI advice in email
+
+- **Alert emails carry the AI explanation** (when AI advice is on), marked as advice, with secrets, addresses and links
+  neutralised. The email waits at most 10 seconds for it.
+- **The hash chain is written now.** Every stored event is chained and the chain is re-verified every minute. Edited, removed or
+  truncated entries raise `log-chain-broken`. [Runbook](docs/runbooks/broken-hash-chain.md).
+- **The admin API has a request limit**, and five wrong tokens in 10 minutes refuse that address for an hour
+  (`watchdog-admin-forged-token`). The right token is never refused. The `WATCHDOG_SELF_THROTTLE_ADMIN_*` and
+  `WATCHDOG_SELF_FAIL2BAN_*` settings now do what they say.
+- **Public ok / not-ok check** for an outside uptime monitor: `/watchdog-check` on the dashboard.
+  [Publish it](INSTALL.md#watch-the-watchdog-from-outside).
+- **Sensitive name flagging works** and has a switch on the Watcher status page. The Postgres watcher reads the table and column
+  names from the statement text.
+- Fixed: the timer and a manual request could analyse the same alert twice.
+
+To upgrade: `git pull && docker compose up -d --build`.
+
 ### Blocking, AI advice, new signals and operations
 
 Everything that acts or leaves your server is off until you set it up. [INSTALL, optional extras](INSTALL.md#optional-extras).
@@ -77,5 +94,5 @@ Everything that acts or leaves your server is off until you set it up. [INSTALL,
 
 ### Not working yet
 
-See the [roadmap](docs/ROADMAP.md): the deeper AI analysis and the other automatic actions are not started, the hash chain is
-not written, and some detectors have no reader that can feed them.
+See the [roadmap](docs/ROADMAP.md): the deeper AI analysis and the other automatic actions are not started, and some detectors
+have no reader that can feed them.

@@ -108,7 +108,7 @@ export const DATABASE_DETECTORS: Readonly<Record<string, DetectorCatalogEntry>> 
     watcher: 'db-postgres',
     title: 'A query touched sensitive data names',
     meaning:
-      'A query used a table or column whose name suggests passwords, tokens or card data. This check is off unless an administrator turns it on, and it needs a source that lists the names a query touched.',
+      'A query used a table or column whose name suggests passwords, tokens or card data. This check is off unless an administrator turns it on. Only the names in the statement are read, never row data.',
     falsePositives: 'Normal sign-in and billing code uses these tables all the time.',
     check: 'Find which service and query it was.',
     escalate: 'When a person or an unknown service ran it.',

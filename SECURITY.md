@@ -45,16 +45,18 @@ What it deliberately does not have:
 - It copies the auth log into its folder with mode `0640`. Only root and one group (`adm` by default) can read the copy.
 - Monitoring database users get metadata access only. Never give the watchdog an application or superuser login.
 - Sync the retention archive off the host.
-- Point an external uptime monitor at something that goes quiet when the host does.
+- Point an external uptime monitor at the [public check](INSTALL.md#watch-the-watchdog-from-outside). It answers only ok or
+  not ok. That does tell an outsider whether silencing the watchdog worked; leave it unpublished if you would rather not.
 - Keep `WATCHDOG_AUTO_ACTION_ENABLED` off.
 
 ## Known limits that matter for security
 
 These are not vulnerabilities to report, they are documented gaps ([roadmap](docs/ROADMAP.md)):
 
-- The tamper-evident hash chain is not written, so stored events are not protected against someone who can edit the database.
-- Rate limiting of the admin API is not wired. Anyone who can reach it can guess tokens as fast as the network allows, which a
-  32-character random token still resists.
+- The hash chain shows that stored events were edited or removed, but not when whoever did it rewrote both the chain and its
+  marks in the database. Fail2ban and automatic-action records are not chained.
+- The admin API's request limit and the ban of token guessers live in memory. A restart clears them, and they are not a
+  firewall rule.
 - Request bodies are not visible, so attacks inside them are not detected.
 - The auth log is plain text: a local user can write forged `sshd` lines that pre-teach the "known source" baseline.
 

@@ -72,7 +72,7 @@ flowchart TD
 | `src/response/`                                        | Blocks the address behind a confirmed attack (off by default)                   |
 | `src/ai-alerts/`                                       | AI advice on an alert (off by default)                                          |
 | `src/operations/`                                      | On call, posture score, outside check, known weakness watch, deployments, SIEM  |
-| `src/self-protection/`                                 | Watcher heartbeats, the heartbeat endpoint, the (unused) hash chain             |
+| `src/self-protection/`                                 | Watcher heartbeats, the health endpoints, the hash chain, the admin API limit   |
 | `src/retention/`                                       | Archive, then delete                                                            |
 | `src/admin-settings/`                                  | Settings routes under `/watchdog/admin/*` (not routed by the dashboard)         |
 | `src/ai-analysis/`, `src/auto-action/`, `src/sandbox/` | Code that exists but is **not started**                                         |
@@ -164,16 +164,24 @@ The container never touches the firewall. See [the runbook](runbooks/auto-block.
 ## Self-protection
 
 - Every watcher reports a heartbeat. A watcher that stops reporting is `silenced` and raises `watchers-silenced`.
-- `GET /health/heartbeat` on the service says whether all watchers are reporting. It runs the check only when something calls it.
-  It is not routed by the dashboard.
+- The service checks itself every minute: are all watchers reporting, does the hash chain verify, is it still being written.
+  `GET /health/heartbeat` gives the verdict with the reason and is not proxied by the dashboard. `GET /health/public-check`
+  gives only ok or not ok, and the dashboard serves it as `/watchdog-check` for an outside uptime monitor.
+- The admin API limits requests, and refuses for an hour an address that keeps sending wrong tokens. The right token is never
+  refused. Both live in memory.
 - The self-test sends a harmless known-bad request through your edge and checks it is refused and then recorded. If not, you get a
   `monitoring-gap`.
 
-### Hash chain: built but not written
+### Hash chain
 
-`watchdog_log_chain` is meant to be a tamper-evident chain: each entry hashes its content plus the previous hash. The hashing
-and the verification exist, but **no running code appends to the chain**. It is empty, and an empty chain verifies as valid. It
-proves nothing about your stored events today.
+Every stored event adds one entry to `watchdog_log_chain`: a digest of the event, hashed together with the entry before it.
+`watchdog_log_chain_marks` records where the chain starts and how far it was ever written, so a chain that was cut or emptied
+does not read as a short, valid one. Once a minute one bounded slice is verified. A break raises `log-chain-broken`, makes the
+health checks fail, and is never repaired or pruned by the service
+([what to do](runbooks/broken-hash-chain.md)). Three failed writes in a row also make it unhealthy. The chain keeps about the
+newest 200,000 entries.
+
+It does not protect against somebody who can write to the database and rewrites both the chain and the marks.
 
 ## AI
 
