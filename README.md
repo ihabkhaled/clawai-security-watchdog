@@ -47,8 +47,8 @@ This reads them all the time, and answers the first question you have about an a
 - **Block confirmed attackers** for 24 hours, through fail2ban, with one-click undo. It never signs anyone out, never blocks
   search crawlers or your admins' addresses, and blocks nothing when unsure.
   [How it works and how to install it](docs/runbooks/auto-block.md).
-- **AI advice on alerts**, with your own Gemini or OpenAI key and a daily spend cap. Secrets are removed before anything is
-  sent. It only writes text: it can never block, change or close anything. The explanation is also printed in the alert
+- **AI advice on alerts**, with your own Gemini or OpenAI key, at most 30 model calls an hour. Secrets are removed before
+  anything is sent. It only writes text: it can never block, change or close anything. The explanation is also printed in the alert
   email. [Set it up](INSTALL.md#ai-advice-on-alerts).
 
 Until then it blocks nobody and sends nothing to any model.

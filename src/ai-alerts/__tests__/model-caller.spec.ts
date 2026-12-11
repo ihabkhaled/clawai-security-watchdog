@@ -32,18 +32,9 @@ describe('createModelCaller', () => {
     const seen: { url: string; init: RequestInit }[] = [];
     const call = createModelCaller(
       () => ACCESS,
-      fakeFetch(
-        [
-          json({
-            choices: [{ message: { content: 'hello' } }],
-            usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 40 },
-          }),
-        ],
-        seen,
-      ),
+      fakeFetch([json({ choices: [{ message: { content: 'hello' } }] })], seen),
     );
-    // Thinking tokens (total minus prompt) are billed, so they are counted.
-    expect(await call(CALL)).toEqual({ content: 'hello', inputTokens: 10, outputTokens: 30 });
+    expect(await call(CALL)).toEqual({ content: 'hello' });
     expect(seen[0]?.url).toBe(
       'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
     );
@@ -67,6 +58,28 @@ describe('createModelCaller', () => {
       code,
       message: code,
     });
+  });
+
+  it('drops the list prefix from a Gemini id', async () => {
+    const seen: { url: string; init: RequestInit }[] = [];
+    const call = createModelCaller(() => ACCESS, fakeFetch([json({})], seen));
+    await call({ ...CALL, model: 'models/gemini-3.1-flash-lite' });
+    expect(JSON.parse(String(seen[0]?.init.body))).toMatchObject({
+      model: 'gemini-3.1-flash-lite',
+    });
+  });
+
+  it.each([
+    'http://gateway.example.com/v1',
+    'HTTP://gateway.example.com',
+    'ftp://gateway.example.com',
+    'gateway.example.com/v1',
+    'https://user:word@gateway.example.com/v1',
+  ])('refuses %s before the key leaves', async (baseUrl) => {
+    const seen: { url: string; init: RequestInit }[] = [];
+    const call = createModelCaller(() => ({ ...ACCESS, baseUrl }), fakeFetch([], seen));
+    await expect(call(CALL)).rejects.toMatchObject({ code: 'not-configured' });
+    expect(seen).toEqual([]);
   });
 
   it('adds the Gemini compatibility path and leaves OpenAI alone', () => {

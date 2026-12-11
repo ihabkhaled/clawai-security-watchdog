@@ -196,15 +196,24 @@ Until somebody saves it, the watcher follows `WATCHDOG_POSTGRES_ROW_LEVEL_FLAGGI
 
 ## AI advice
 
-| Method and path             | Body                                                                                                                 | Answer                                 |
-| --------------------------- | -------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
-| `GET ai`                    |                                                                                                                      | Settings, today's use, recent analyses |
-| `POST ai/settings`          | `{ enabled, provider, model, dailyCapUsd, inputUsdPerMillion, outputUsdPerMillion }` (provider `GEMINI` or `OPENAI`) | The new settings                       |
-| `GET ai/analyses/:alertId`  |                                                                                                                      | The stored analysis of one alert       |
-| `POST ai/analyses/:alertId` |                                                                                                                      | Analyses it now                        |
+| Method and path            | Body                                                  | Answer                                            |
+| -------------------------- | ----------------------------------------------------- | ------------------------------------------------- |
+| `GET ai`                   |                                                       | `{ settings, providers, limits, analyses }`       |
+| `POST ai/settings`         | `{ enabled, provider, model }` (`GEMINI` or `OPENAI`) | Like `GET ai`                                     |
+| `GET ai/analyses/:alertId` |                                                       | `{ enabled, analysis }`; `analysis` may be `null` |
 
-Refusals: `409 AI_DISABLED`, `409 AI_BUSY`, `429 AI_DAILY_CAP`, `404`, and `400 AI_CAP_TOO_SMALL` when the cap cannot pay for
-one analysis at those prices.
+`limits` is `{ callsLastHour, maxCallsPerHour, maxCallsPerMinute }`. No route runs an analysis: only the watchdog's own timer
+and the step before an alert email do.
+
+`POST ai/settings` refusals:
+
+| Code                         | When                                                                     |
+| ---------------------------- | ------------------------------------------------------------------------ |
+| `400 INVALID_INPUT`          | Unknown provider, or a model id with spaces, `..` or over 128 characters |
+| `400 AI_MODEL_UNKNOWN`       | A new model that the provider does not list                              |
+| `503 AI_CATALOG_UNAVAILABLE` | A new model, and the provider's model list cannot be read (or no key)    |
+
+The stored model is never checked again, and `enabled: false` always works (an unconfirmed new model is not stored).
 
 ## Signals and operations
 

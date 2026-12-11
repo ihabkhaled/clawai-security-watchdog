@@ -1,9 +1,10 @@
-import { isRecreateTempName } from './docker-snapshot';
+import { isDeployLeftover, isRecreateTempName } from './docker-snapshot';
 import type { ContainerFinding, ContainerFindingKind, ContainerSummary } from './types';
 
 /** The allow-lists and limits the pure detectors read; a subset of `ContainerWatcherConfig`. */
 export interface ContainerPolicy {
   knownComposeServices: ReadonlySet<string>;
+  projectPrefixes: readonly string[];
   backendComposeServices: ReadonlySet<string>;
   rootAllowedComposeServices: ReadonlySet<string>;
   privilegedAllowedComposeServices: ReadonlySet<string>;
@@ -34,7 +35,10 @@ function finding(
   };
 }
 
-/** A container whose service is not on the allow-list: the only detector that always says "threat". */
+/**
+ * A container whose service is not on the allow-list: a threat, except what looks like the leftover of
+ * an interrupted deploy, which is still reported but waits for the digest.
+ */
 export function detectUnknownContainer(
   container: ContainerSummary,
   policy: ContainerPolicy,
@@ -42,11 +46,19 @@ export function detectUnknownContainer(
   // No list configured: nothing can be called unknown.
   if (policy.knownComposeServices.size === 0) return null;
   if (policy.knownComposeServices.has(container.composeService)) return null;
+  const leftover = isDeployLeftover(
+    container.name,
+    container.image,
+    policy.knownComposeServices,
+    policy.projectPrefixes,
+  );
   return finding(
     container,
     'unknown-container',
-    'confirmed-threat',
-    `Unexpected container "${container.name}" (resolved service "${container.composeService}") is not on the known-service list.`,
+    leftover ? 'suspicious' : 'confirmed-threat',
+    leftover
+      ? `Container "${container.name}" still has the temporary name a deploy gives it. It runs the expected image; check the deploy finished.`
+      : `Unexpected container "${container.name}" (resolved service "${container.composeService}") is not on the known-service list.`,
     { image: container.image, state: container.state, status: container.status },
   );
 }
@@ -131,9 +143,10 @@ function isIntendedReadOnlyBind(
   allowed: ReadonlySet<string>,
 ): boolean {
   if (rw) return false;
-  const name = isRecreateTempName(container.name)
-    ? container.name.slice(container.name.indexOf('_') + 1)
-    : container.name;
+  const temporary = isRecreateTempName(container.name);
+  // A temp name that did not resolve to its service (it is running, not `created`) is allowed nothing.
+  if (temporary && container.composeService === container.name) return false;
+  const name = temporary ? container.name.slice(container.name.indexOf('_') + 1) : container.name;
   return allowed.has(`${name.replace(/-\d+$/, '')}:${source}`);
 }
 

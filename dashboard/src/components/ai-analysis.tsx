@@ -1,8 +1,7 @@
-import { analyseAlert, getAlertAi, type AiAnalysis } from '../api/features';
+import { getAlertAi, type AiAnalysis } from '../api/features';
 import { labelOf } from '../lib/format';
 import { Link } from '../lib/router';
 import { useQuery } from '../lib/use-query';
-import { useAction } from './toast';
 import { Badge, QueryView, Time } from './ui';
 
 const ASSESSMENT: Record<string, string> = {
@@ -48,7 +47,7 @@ export function Analysis({ analysis }: { analysis: AiAnalysis }) {
         </>
       )}
       <p className="muted small">
-        {analysis.model}, <Time value={analysis.createdAt} />, ${analysis.costUsd.toFixed(4)}
+        {analysis.model}, <Time value={analysis.createdAt} />
       </p>
     </>
   );
@@ -56,15 +55,6 @@ export function Analysis({ analysis }: { analysis: AiAnalysis }) {
 
 export function AlertAiCard({ alertId }: { alertId: string }) {
   const query = useQuery(`alert-ai:${alertId}`, () => getAlertAi(alertId), { keepPrevious: true });
-  const action = useAction();
-  const analyse = async (): Promise<void> => {
-    const ok = await action.run(
-      () => analyseAlert(alertId),
-      'Analysis finished.',
-      'Could not analyse this alert.',
-    );
-    if (ok) query.reload();
-  };
   return (
     <section className="card">
       <h3>AI analysis</h3>
@@ -73,9 +63,11 @@ export function AlertAiCard({ alertId }: { alertId: string }) {
           <>
             {data.analysis === null ? null : <Analysis analysis={data.analysis} />}
             {data.enabled ? (
-              <button type="button" disabled={action.isPending} onClick={() => void analyse()}>
-                {action.isPending ? 'Analysing...' : 'Analyse this alert'}
-              </button>
+              data.analysis === null ? (
+                <p className="muted">
+                  New high alerts are analysed automatically. There is no result for this one.
+                </p>
+              ) : null
             ) : (
               <p className="muted">
                 AI analysis is switched off. <Link to="/ai">AI settings</Link>

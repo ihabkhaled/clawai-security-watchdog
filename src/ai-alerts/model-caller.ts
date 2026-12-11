@@ -31,28 +31,23 @@ export function chatBaseUrl(provider: AiProvider, configured: unknown): string {
   return provider === 'GEMINI' && !base.endsWith('/openai') ? `${base}/openai` : base;
 }
 
-function tokenCount(value: unknown): number | null {
-  return typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : null;
+/** The key travels only over https, to a whole URL that carries no credentials of its own. */
+export function isSafeToSendKeyTo(base: string): boolean {
+  if (!URL.canParse(base)) return false;
+  const url = new URL(base);
+  return url.protocol === 'https:' && url.username === '' && url.password === '';
 }
 
 function readAnswer(body: unknown): ModelAnswer {
-  const reply = asRecord(body);
-  const choices = reply['choices'];
+  const choices = asRecord(body)['choices'];
   const first = asRecord(Array.isArray(choices) ? choices[0] : null);
   const content = asRecord(first['message'])['content'];
-  const usage = asRecord(reply['usage']);
-  const input = tokenCount(usage['prompt_tokens']);
-  const completion = tokenCount(usage['completion_tokens']);
-  const total = tokenCount(usage['total_tokens']);
-  // Some providers leave thinking tokens out of completion_tokens but bill them.
-  const billed = input !== null && total !== null ? total - input : null;
-  const output =
-    completion === null && billed === null ? null : Math.max(completion ?? 0, billed ?? 0);
-  return {
-    content: typeof content === 'string' ? content : '',
-    inputTokens: input,
-    outputTokens: output,
-  };
+  return { content: typeof content === 'string' ? content : '' };
+}
+
+/** Gemini lists ids as `models/<name>`; its OpenAI surface takes the bare name. */
+function providerModelId(call: ModelCall): string {
+  return call.provider === 'GEMINI' ? call.model.replace(/^models\//u, '') : call.model;
 }
 
 /** One chat completion with the operator's own key. The key is never stored or logged. */
@@ -64,6 +59,8 @@ export function createModelCaller(
     const access = accessFor(call.provider);
     if (access === null) throw new ModelCallError('not-configured');
     const baseUrl = chatBaseUrl(call.provider, access.baseUrl);
+    // Refused here, before anything is built that carries the key.
+    if (!isSafeToSendKeyTo(baseUrl)) throw new ModelCallError('not-configured');
     let response: Response;
     try {
       const url = `${baseUrl}/chat/completions`;
@@ -72,7 +69,7 @@ export function createModelCaller(
         redirect: 'error',
         headers: { 'content-type': 'application/json', authorization: `Bearer ${access.apiKey}` },
         body: JSON.stringify({
-          model: call.model,
+          model: providerModelId(call),
           stream: false,
           ...(call.provider === 'OPENAI'
             ? { max_completion_tokens: call.maxTokens }

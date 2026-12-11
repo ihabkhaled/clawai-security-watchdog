@@ -54,6 +54,8 @@ Report their real results. A skipped step is reported as skipped.
 - Never turn automatic actions (including auto-block) on by default, or wire `src/auto-action` or `src/ai-analysis` into boot
   without the maintainer asking.
 - Never let AI output create a block or any other action.
+- Never add a route that runs the AI analysis, make its call limit configurable, or send a provider key over anything but
+  `https`.
 - Never widen an allow-list to silence a test.
 - Never disable a lint rule or a hook to get green.
 - Never add a product-specific default (container names, domains, URLs). Make it a setting whose empty default means "this check

@@ -7,6 +7,18 @@ releases. Until 1.0, anything may change between versions.
 
 First standalone version. The code moved here from the private repository where it was built.
 
+### AI advice runs by itself, and two false alarms
+
+- **AI advice has one fixed limit instead of a spend cap:** at most 3 model calls a minute and 30 an hour. The daily cap and
+  the prices are gone, so set a budget on your provider account.
+- **No button or route runs an analysis any more** (`POST ai/analyses/:alertId` was removed). Only the watchdog does.
+- A new model is checked against the provider's model list when saved. Your key is only sent over `https`, so a gateway set in
+  `WATCHDOG_AI_*_BASE_URL` must use it.
+- Reading a sudoers file (`cat`, `ls`, `grep` and the like at their system path) is no longer reported as editing it, unless
+  the sudo line sets `ENV=` or `CHROOT=`.
+- A container left running under compose's temporary name, with its own service's image, is still reported, but as suspicious
+  instead of a confirmed threat.
+
 ### Self-protection, an outside check and AI advice in email
 
 - **Alert emails carry the AI explanation** (when AI advice is on), marked as advice, with secrets, addresses and links

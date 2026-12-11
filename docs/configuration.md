@@ -297,14 +297,18 @@ Off until an admin turns it on. See [the runbook](runbooks/auto-block.md).
 
 ## AI analysis
 
-Off until an admin turns it on in the dashboard, where the model, its prices and the daily cap are set.
+Off until an admin turns it on in the dashboard, where the provider and model are set. A new model is checked against the
+provider's model list (`GET /models`) when it is saved.
 
-| Variable                      | Default            | Meaning                                   |
-| ----------------------------- | ------------------ | ----------------------------------------- |
-| `WATCHDOG_AI_GEMINI_API_KEY`  | none               | Your key. Without it Gemini is not usable |
-| `WATCHDOG_AI_OPENAI_API_KEY`  | none               | Your key. Without it OpenAI is not usable |
-| `WATCHDOG_AI_GEMINI_BASE_URL` | the provider's own | An OpenAI-compatible gateway instead      |
-| `WATCHDOG_AI_OPENAI_BASE_URL` | the provider's own | An OpenAI-compatible gateway instead      |
+| Variable                      | Default            | Meaning                                            |
+| ----------------------------- | ------------------ | -------------------------------------------------- |
+| `WATCHDOG_AI_GEMINI_API_KEY`  | none               | Your key. Without it Gemini is not usable          |
+| `WATCHDOG_AI_OPENAI_API_KEY`  | none               | Your key. Without it OpenAI is not usable          |
+| `WATCHDOG_AI_GEMINI_BASE_URL` | the provider's own | An OpenAI-compatible gateway instead. `https` only |
+| `WATCHDOG_AI_OPENAI_BASE_URL` | the provider's own | An OpenAI-compatible gateway instead. `https` only |
+
+At most 3 model calls a minute and 30 an hour, failed ones included. The limit is fixed in code. There is no spend limit: set a
+budget on the provider account.
 
 ## Signals
 

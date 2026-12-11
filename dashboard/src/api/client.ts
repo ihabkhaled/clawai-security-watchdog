@@ -13,11 +13,14 @@ export class ApiError extends Error {
   }
 }
 
-/** One 503 means "try again"; every other one means the service has no way to check a token. */
-const SESSION_CHECK_CODE = 'SESSION_CHECK_UNAVAILABLE';
+/** These 503s mean "try again"; every other one means the service has no way to check a token. */
+const RETRY_CODES: ReadonlySet<string> = new Set([
+  'SESSION_CHECK_UNAVAILABLE',
+  'AI_CATALOG_UNAVAILABLE',
+]);
 
 export function isNotConfigured(error: ApiError): boolean {
-  return error.status === 503 && error.code !== SESSION_CHECK_CODE;
+  return error.status === 503 && !RETRY_CODES.has(error.code);
 }
 
 async function readError(response: Response): Promise<ApiError> {

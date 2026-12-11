@@ -67,9 +67,6 @@ export interface AiSettings {
   enabled: boolean;
   provider: string;
   model: string;
-  dailyCapUsd: number;
-  inputUsdPerMillion: number;
-  outputUsdPerMillion: number;
 }
 
 export interface AiAnalysis {
@@ -83,7 +80,6 @@ export interface AiAnalysis {
   } | null;
   failure: string | null;
   model: string;
-  costUsd: number;
   automatic: boolean;
   createdAt: string;
 }
@@ -91,7 +87,7 @@ export interface AiAnalysis {
 export interface AiOverview {
   settings: AiSettings;
   providers: string[];
-  today: { spentUsd: number; calls: number; maxCalls: number };
+  limits: { callsLastHour: number; maxCallsPerHour: number; maxCallsPerMinute: number };
   analyses: AiAnalysis[];
 }
 
@@ -100,11 +96,10 @@ export interface AlertAi {
   analysis: AiAnalysis | null;
 }
 
-export const getAiOverview = () => read<AiOverview>('/ai', ['settings', 'today', 'analyses']);
+export const getAiOverview = () => read<AiOverview>('/ai', ['settings', 'limits', 'analyses']);
 export const saveAiSettings = (settings: AiSettings) => postJson('/ai/settings', settings);
 export const getAlertAi = (alertId: string) =>
   read<AlertAi>(`/ai/analyses/${id(alertId)}`, ['enabled', 'analysis']);
-export const analyseAlert = (alertId: string) => postJson(`/ai/analyses/${id(alertId)}`);
 
 export interface Signals {
   decoys: { at: string; address: string; method: string; path: string; userAgent: string }[];

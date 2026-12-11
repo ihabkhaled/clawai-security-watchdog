@@ -367,9 +367,10 @@ A short second opinion on high alerts: what probably happened and what to check.
 WATCHDOG_AI_GEMINI_API_KEY=...      # or WATCHDOG_AI_OPENAI_API_KEY
 ```
 
-Then open **AI analysis** in the dashboard, choose the model, enter its prices, set the daily cap (default 0.50 USD) and turn it
-on. At most 200 calls a day whatever the prices say. Secrets are removed before anything is sent, but the alert text does
-leave your server. The AI cannot block, change or close anything.
+Then open **AI analysis** in the dashboard, choose the provider and model, and turn it on. New high alerts are analysed
+automatically; there is no button to run one. At most 3 calls a minute and 30 an hour, fixed in code. There is no spend limit,
+so set a budget on your provider account. Secrets are removed before anything is sent, but the alert text does leave your
+server. The AI cannot block, change or close anything.
 
 With email on, the alert email and its reminder include the explanation, marked as advice. The email waits at most 10 seconds
 for it and then leaves without it. The digest and the webhook do not carry it.

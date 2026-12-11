@@ -8,12 +8,6 @@ import { useQuery } from '../lib/use-query';
 
 const PROVIDERS: Record<string, string> = { GEMINI: 'Google Gemini', OPENAI: 'OpenAI' };
 
-const NUMBERS = [
-  ['dailyCapUsd', 'Daily spend limit (USD)'],
-  ['inputUsdPerMillion', 'Input price (USD per million tokens)'],
-  ['outputUsdPerMillion', 'Output price (USD per million tokens)'],
-] as const;
-
 function SettingsForm({ data, onSaved }: { data: AiOverview; onSaved: () => void }) {
   const [draft, setDraft] = useState<AiSettings>(data.settings);
   const action = useAction();
@@ -54,19 +48,6 @@ function SettingsForm({ data, onSaved }: { data: AiOverview; onSaved: () => void
         Model
         <input value={draft.model} onChange={(event) => change({ model: event.target.value })} />
       </label>
-      {NUMBERS.map(([field, label]) => (
-        <label key={field}>
-          {label}
-          <input
-            type="number"
-            step="0.01"
-            min="0.01"
-            required
-            value={draft[field]}
-            onChange={(event) => change({ [field]: Number(event.target.value) })}
-          />
-        </label>
-      ))}
       <div className="full">
         <button type="submit" className="primary" disabled={action.isPending}>
           Save
@@ -97,9 +78,9 @@ export function Ai() {
             </p>
             <SettingsForm data={data} onSaved={query.reload} />
             <p>
-              Used today: ${data.today.spentUsd.toFixed(4)} of $
-              {data.settings.dailyCapUsd.toFixed(2)}, {data.today.calls} of {data.today.maxCalls}{' '}
-              requests.
+              Used in the last hour: {data.limits.callsLastHour} of {data.limits.maxCallsPerHour}{' '}
+              requests (at most {data.limits.maxCallsPerMinute} a minute). There is no spend limit
+              here: set a budget on your provider account.
             </p>
           </Section>
           <Section title="Recent analyses">

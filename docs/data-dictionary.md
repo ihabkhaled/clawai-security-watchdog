@@ -26,8 +26,8 @@ How data moves between these collections: [architecture](architecture.md).
 | `watchdog_blocks`                | One block, or one refusal to block            | auto-block                       | Never                    |
 | `watchdog_admin_addresses`       | An address an admin used                      | auto-block                       | 8 days                   |
 | `watchdog_response_settings`     | Whether auto-block is on                      | auto-block                       | Single document          |
-| `watchdog_ai_settings`           | AI on or off, model, prices, daily cap        | AI advice                        | Single document          |
-| `watchdog_ai_usage`              | Calls and cost of one day                     | AI advice                        | Never                    |
+| `watchdog_ai_settings`           | AI on or off, provider, model                 | AI advice                        | Single document          |
+| `watchdog_ai_usage`              | Start times of the last 30 model calls        | AI advice                        | Never                    |
 | `watchdog_ai_analyses`           | The AI text about one alert                   | AI advice                        | Never                    |
 | `watchdog_traffic_rollups`       | Counts of bots and rate-limited requests      | signals                          | 31 days                  |
 | `watchdog_sign_ins`              | One sign-in from your feed (masked account)   | signals                          | 31 days                  |

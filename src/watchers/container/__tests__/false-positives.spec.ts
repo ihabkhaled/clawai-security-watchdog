@@ -86,6 +86,32 @@ describe('known containers', () => {
     const unknown = parsed({ name: '0123456789ab_app-miner', state: 'created' });
     expect(detectUnknownContainer(unknown, policy)?.kind).toBe('unknown-container');
   });
+
+  it('lowers, but still reports, a running temp name with that service image', () => {
+    const name = '0123456789ab_app-file-service';
+    for (const image of ['app-file-service', 'app-file-service:latest']) {
+      const container = parsed({ name, image, state: 'running' });
+      expect(detectUnknownContainer(container, policy)?.severity).toBe('suspicious');
+    }
+    for (const image of ['alpine:3', 'evil/app-file-service', 'app-file-service:evil']) {
+      const container = parsed({ name, image, state: 'running' });
+      expect(detectUnknownContainer(container, policy)?.severity).toBe('confirmed-threat');
+    }
+    const miner = parsed({ name: '0123456789ab_app-miner', image: 'app-miner' });
+    expect(detectUnknownContainer(miner, policy)?.severity).toBe('confirmed-threat');
+  });
+
+  it('keeps reporting a sensitive mount on such a leftover', () => {
+    const container = parsed({
+      name: '0123456789ab_app-nginx',
+      image: 'app-nginx',
+      state: 'running',
+      mounts: [{ source: '/etc/letsencrypt', destination: '/x', rw: false }],
+    });
+    expect(detectDangerousMounts(container, policy).map((found) => found.kind)).toEqual([
+      'sensitive-mount',
+    ]);
+  });
 });
 
 describe('recreate temp names are never "missing"', () => {

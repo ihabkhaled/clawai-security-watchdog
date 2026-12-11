@@ -56,6 +56,22 @@ export function isRecreateTempName(name: string): boolean {
 }
 
 /**
+ * True for a temp name of a known service that runs that service's image: what an interrupted deploy
+ * leaves behind. Anyone who can run Docker can fake it, so it lowers the alert and never clears it.
+ */
+export function isDeployLeftover(
+  name: string,
+  image: string,
+  known: ReadonlySet<string>,
+  projectPrefixes: readonly string[] = [],
+): boolean {
+  const target = RECREATE_TEMP_NAME.exec(name)?.[1];
+  if (target === undefined) return false;
+  if (!known.has(resolveComposeService(target, known, projectPrefixes))) return false;
+  return image.replace(/:latest$/, '') === target.replace(/-\d+$/, '');
+}
+
+/**
  * The service of one container. A recreate temp name counts as its service only while the container
  * is still `created`; any other `<hex>_...` name keeps its full name, so it stays unknown.
  */

@@ -111,12 +111,9 @@ describe('AI analysis', () => {
           enabled: false,
           provider: 'GEMINI',
           model: 'a-model',
-          dailyCapUsd: 0.5,
-          inputUsdPerMillion: 1,
-          outputUsdPerMillion: 5,
         },
         providers: ['GEMINI', 'OPENAI'],
-        today: { spentUsd: 0, calls: 0, maxCalls: 200 },
+        limits: { callsLastHour: 0, maxCallsPerHour: 30, maxCallsPerMinute: 3 },
         analyses: [],
       },
     });
@@ -126,7 +123,7 @@ describe('AI analysis', () => {
     await waitFor(() =>
       expect(posts[0]).toMatchObject({
         url: '/ai/settings',
-        body: { enabled: true, provider: 'GEMINI', model: 'a-model', dailyCapUsd: 0.5 },
+        body: { enabled: true, provider: 'GEMINI', model: 'a-model' },
       }),
     );
   });

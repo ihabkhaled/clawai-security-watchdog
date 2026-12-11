@@ -1,21 +1,28 @@
 import { logger } from '../shared/logger';
 import { AI_AUTO_TICK_MS } from './ai-alerts.constants';
-import type { AiAnalysisStore, AiSettingsStore, AiUsageStore } from './ai-alerts.types';
+import type {
+  AiAnalysisStore,
+  AiCallThrottle,
+  AiSettingsStore,
+  IsModelOffered,
+} from './ai-alerts.types';
 import { AlertAnalyst } from './alert-analyst';
 import { getProviderAccess } from './ai-alerts.config';
 import { createModelCaller } from './model-caller';
+import { createModelCatalogCheck } from './model-catalog';
 import {
   MongoAiAlertSource,
   MongoAiAnalysisStore,
+  MongoAiCallThrottle,
   MongoAiSettingsStore,
-  MongoAiUsageStore,
 } from './mongo-ai-stores';
 
 export interface AiAlertsRuntime {
   analyst: AlertAnalyst;
   settings: AiSettingsStore;
-  usage: AiUsageStore;
+  throttle: AiCallThrottle;
   analyses: AiAnalysisStore;
+  isModelOffered: IsModelOffered;
 }
 
 const shared: { runtime: AiAlertsRuntime | null } = { runtime: null };
@@ -23,16 +30,17 @@ const shared: { runtime: AiAlertsRuntime | null } = { runtime: null };
 export function getAiAlertsRuntime(): AiAlertsRuntime {
   if (shared.runtime === null) {
     const settings = new MongoAiSettingsStore();
-    const usage = new MongoAiUsageStore();
+    const throttle = new MongoAiCallThrottle();
     const analyses = new MongoAiAnalysisStore();
     const analyst = new AlertAnalyst({
       settings,
-      usage,
+      throttle,
       analyses,
       alerts: new MongoAiAlertSource(),
       callModel: createModelCaller(getProviderAccess),
     });
-    shared.runtime = { analyst, settings, usage, analyses };
+    const isModelOffered = createModelCatalogCheck(getProviderAccess);
+    shared.runtime = { analyst, settings, throttle, analyses, isModelOffered };
   }
   return shared.runtime;
 }
