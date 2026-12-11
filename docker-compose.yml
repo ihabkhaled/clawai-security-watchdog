@@ -28,8 +28,8 @@ services:
     read_only: true
     tmpfs:
       - /tmp
-    # Group that may read the host auth log (adm = 4 on Debian and Ubuntu, root:adm 640).
-    # The process stays uid 1001, never root.
+    # Group that may read the nginx logs and the copy of the host auth log (adm = 4 on Debian and
+    # Ubuntu, root:adm 640). The process stays uid 1001, never root.
     group_add:
       - '${HOST_LOG_GID:-4}'
     env_file:
@@ -45,17 +45,15 @@ services:
       # Paths inside the container for the read-only mounts below.
       WATCHDOG_NGINX_ACCESS_LOG_PATHS: ${WATCHDOG_NGINX_ACCESS_LOG_PATHS:-/host/nginx-logs/access.log}
       WATCHDOG_NGINX_ERROR_LOG_PATHS: ${WATCHDOG_NGINX_ERROR_LOG_PATHS:-/host/nginx-logs/error.log}
-      WATCHDOG_OS_AUTH_LOG_PATHS: ${WATCHDOG_OS_AUTH_LOG_PATHS:-/host/auth.log}
+      # The copy the host collector keeps. Never mount the auth log itself: a single-file mount keeps
+      # the old file after logrotate, and the watchdog stops seeing sign-ins.
+      WATCHDOG_OS_AUTH_LOG_PATHS: ${WATCHDOG_OS_AUTH_LOG_PATHS:-/host/collector/auth.log}
       WATCHDOG_HOST_COLLECTOR_DIR: /host/collector
     volumes:
       - watchdog-archive:/var/lib/watchdog/archive
       - ${HOST_NGINX_LOG_DIR:-/var/log/nginx}:/host/nginx-logs:ro
-      # Only this one file. A single-file mount keeps the old file after logrotate replaces it, so
-      # recreate the watchdog from a logrotate postrotate line (INSTALL.md step 5, which also has the
-      # opt-in folder mount). No auth log on this host: set HOST_AUTH_LOG=/dev/null.
-      - ${HOST_AUTH_LOG:-/var/log/auth.log}:/host/auth.log:ro
-      # Written by deploy/host-collector. Empty = the network, host, container and fail2ban
-      # watchers stay idle and say so.
+      # Written by deploy/host-collector: host snapshots and the copy of the auth log. Empty = the
+      # network, host, container, fail2ban and log watchers stay idle or say what is missing.
       - ${HOST_COLLECTOR_DIR:-/var/lib/security-watchdog/host}:/host/collector:ro
       # Optional offline IP database files (WATCHDOG_IP_DATABASE_FILE, WATCHDOG_TOR_EXIT_FILE).
       - ${HOST_IP_DATA_DIR:-/var/lib/security-watchdog/ip}:/host/ip-data:ro

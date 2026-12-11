@@ -7,6 +7,25 @@ releases. Until 1.0, anything may change between versions.
 
 First standalone version. The code moved here from the private repository where it was built.
 
+### Upgrading from an earlier checkout
+
+1. `git pull`, then `sudo bash deploy/host-collector/install.sh`: the collector now supplies the auth log.
+2. `docker compose up -d --build`.
+3. In `.env`, delete `HOST_AUTH_LOG` and any `WATCHDOG_OS_AUTH_LOG_PATHS` line. If your log is not `/var/log/auth.log`, see
+   [INSTALL step 5](INSTALL.md#5-auth-log-and-your-sign-in-routes).
+4. Delete the logrotate `postrotate` line that recreated the watchdog, if you added it.
+
+### Log rotation, Redis restarts and more signatures
+
+- The auth log survives logrotate: the host collector (1.1.0) copies its new lines into the collector folder, and the container no
+  longer mounts the file. A copy that stops being refreshed shows as `host-collector-stale`.
+- New `deploy/db-provision/redis-monitor-entrypoint.sh` declares the Redis monitoring user on every start, so a Redis restart no
+  longer leaves the Redis watcher blind. The provisioning script says when a user will be lost at the next restart.
+- More attack shapes are recognised: command injection, SSRF to internal hosts in other spellings, Text4Shell, template
+  injection, PHP wrappers and code, NoSQL operators, header injection and prototype pollution. See the
+  [signature reference](docs/signature-reference.md).
+- JSON `\u00HH` escapes and full-width or look-alike dots and slashes are decoded before matching.
+
 ### Reliability and noise
 
 - A message that fails to send is retried with growing gaps; a self-test that keeps failing raises its own alert.
@@ -17,7 +36,6 @@ First standalone version. The code moved here from the private repository where 
   segments.
 - Container names are matched exactly, after your own project prefixes (`WATCHDOG_CONTAINER_PROJECT_PREFIXES`).
 - Every fail2ban web jail sets `backend = auto`, so it reads its log file on distributions that default to the journal.
-- The auth log is still mounted as one file; mounting its folder instead is a documented opt-in, with what it exposes.
 
 ### Added
 

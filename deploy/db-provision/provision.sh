@@ -35,8 +35,10 @@
 # ACL LIST shows every user's password HASH, so every Redis password must be long and random; and
 # +acl|log also allows ACL LOG RESET, which empties the failed-login log.
 #
-# Idempotent: safe to re-run. A Redis ACL user lives in memory unless Redis has an aclfile, so
-# RE-RUN this script after a Redis restart. Secret values are never printed.
+# Idempotent: safe to re-run. A Redis ACL user lives in memory unless Redis has an aclfile: this
+# script makes it on the running server. To get it back after every restart, make
+# redis-monitor-entrypoint.sh (next to this file) the entrypoint of your Redis container
+# (INSTALL.md step 8); otherwise re-run this script after a restart. Secret values are never printed.
 #
 # Exit status: 0 done, 1 a database step failed, 2 usage error.
 # =============================================================================
@@ -75,7 +77,7 @@ while [ "$#" -gt 0 ]; do
     --dry-run) DRY_RUN=1; shift ;;
     --refresh-urls) REFRESH_URLS=1; shift ;;
     --no-env-write) WRITE_ENV=0; shift ;;
-    -h | --help) sed -n '2,42p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h | --help) sed -n '2,44p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) fail_usage "unknown argument: $1" ;;
   esac
 done
@@ -187,8 +189,12 @@ provision_redis() { # container host
   if printf 'ACL SETUSER %s reset on >%s -@all +ping +info +client|list +acl|list +acl|log\n' "$MONITOR_USER" "$PASSWORD" \
     | docker exec -i "$container" sh -c 'if [ -n "${REDIS_PASSWORD:-}" ]; then export REDISCLI_AUTH="$REDIS_PASSWORD"; fi; redis-cli --no-auth-warning' \
     | grep '^OK$' > /dev/null; then
-    if verify_redis "$container"; then say "redis: ACL user $MONITOR_USER ready, login verified (runtime only: re-run after a Redis restart)"
+    if verify_redis "$container"; then say "redis: ACL user $MONITOR_USER ready, login verified"
     else say "redis: ACL applied but LOGIN FAILED"; FAILED=1; return 0; fi
+    # The entrypoint script reads the password from the container's own environment.
+    if [ "$(cenv "$container" "$PASSWORD_KEY")" != "$PASSWORD" ]; then
+      say "redis: $container does not have the current $PASSWORD_KEY, so this user is lost at its next restart (unless it uses an aclfile). See redis-monitor-entrypoint.sh, INSTALL.md step 8"
+    fi
   else
     say "redis: FAILED on $container"; FAILED=1; return 0
   fi

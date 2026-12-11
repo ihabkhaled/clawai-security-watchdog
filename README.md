@@ -83,10 +83,10 @@ host collector, fail2ban, database users, email and the self-test.
 ## How it fits together
 
 ```
-your nginx logs, auth log ─┐
-host collector (read-only) ─┼─> watchdog (:4100, private) ──> email / webhook
-database monitor users ────┘          │         │
-                                   MongoDB   dashboard (127.0.0.1:8080)
+your nginx logs ───────────────────┐
+host collector (host, auth log) ───┼─> watchdog (:4100, private) ──> email / webhook
+database monitor users ────────────┘          │         │
+                                           MongoDB   dashboard (127.0.0.1:8080)
 ```
 
 ## Documentation

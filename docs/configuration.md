@@ -16,8 +16,7 @@ These are read by `docker-compose.yml`, not by the service.
 | ------------------------- | --------------------------------- | -------------------------------------------------------- |
 | `WATCHDOG_MONGO_PASSWORD` | none, **required**                | Password of the bundled MongoDB. Letters and digits only |
 | `HOST_NGINX_LOG_DIR`      | `/var/log/nginx`                  | Folder with `access.log` and `error.log`                 |
-| `HOST_AUTH_LOG`           | `/var/log/auth.log`               | OS auth log. `/dev/null` if there is none. [Rotation](../INSTALL.md#5-auth-log-and-your-sign-in-routes) |
-| `HOST_LOG_GID`            | `4`                               | Group allowed to read those logs                         |
+| `HOST_LOG_GID`            | `4`                               | Group allowed to read those logs and the auth log copy   |
 | `HOST_COLLECTOR_DIR`      | `/var/lib/security-watchdog/host` | Where the host collector writes                          |
 | `HOST_IP_DATA_DIR`        | `/var/lib/security-watchdog/ip`   | Offline address files                                    |
 | `DASHBOARD_PORT`          | `8080`                            | Dashboard port on `127.0.0.1`                            |
@@ -83,7 +82,7 @@ Paths are as seen inside the container.
 | ---------------------------------------- | -------------------------------------------------------------------- | ----------------------------------------------------------------------- |
 | `WATCHDOG_NGINX_ACCESS_LOG_PATHS`        | `/var/log/nginx/access.log` (Compose: `/host/nginx-logs/access.log`) | Access logs. Also read by the nginx watcher                             |
 | `WATCHDOG_NGINX_ERROR_LOG_PATHS`         | `/var/log/nginx/error.log` (Compose: `/host/nginx-logs/error.log`)   | Error logs                                                              |
-| `WATCHDOG_OS_AUTH_LOG_PATHS`             | `/var/log/auth.log` (Compose: `/host/auth.log`)                      | ssh, sudo, account and cron lines                                       |
+| `WATCHDOG_OS_AUTH_LOG_PATHS`             | `/var/log/auth.log` (Compose: `/host/collector/auth.log`)            | ssh, sudo, account and cron lines                                       |
 | `WATCHDOG_APP_LOG_PATHS`                 | empty                                                                | Application logs, JSON lines                                            |
 | `WATCHDOG_AUTH_ALLOWED_SSH_USERS`        | empty (not checked)                                                  | A successful ssh login by anyone else is a confirmed threat             |
 | `WATCHDOG_AUTH_ALLOWED_SUDO_USERS`       | the ssh list                                                         | Users expected to use sudo or su                                        |
@@ -158,7 +157,15 @@ Nothing about your nginx is assumed: drift, the certificate and internal paths a
 | `WATCHDOG_HOST_LOAD_PER_CPU`        | `2`                                            | Load above CPUs times this is a finding |
 | `WATCHDOG_HOST_MAX_LOGIN_SOURCES`   | `500`                                          | Cap on remembered logins                |
 
-A snapshot older than 2 minutes makes the watcher idle. That limit is fixed.
+A snapshot, or the auth log copy, older than 2 minutes makes the watcher idle. That limit is fixed.
+
+The collector itself runs on the host, so these are **not** `.env` lines. Set them with
+`sudo systemctl edit security-watchdog-collector` ([INSTALL step 5](../INSTALL.md#5-auth-log-and-your-sign-in-routes)).
+
+| Collector variable               | Default                     | Meaning                                      |
+| -------------------------------- | --------------------------- | -------------------------------------------- |
+| `SECURITY_WATCHDOG_AUTH_LOG`     | `/var/log/auth.log`         | The sign-in log to copy                      |
+| `SECURITY_WATCHDOG_AUTH_LOG_GID` | the group of that log       | Group id that may read the copy              |
 
 ## Containers
 

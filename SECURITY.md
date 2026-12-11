@@ -39,6 +39,7 @@ What it deliberately does not have:
 - Do not reuse the admin token, JWT secret or MongoDB password anywhere else.
 - Keep `.env` readable only by its owner (`chmod 600 .env`).
 - The host collector runs as root. Read `deploy/host-collector/` before you install it, and keep its files root-owned.
+- It copies the auth log into its folder with mode `0640`. Only root and one group (`adm` by default) can read the copy.
 - Monitoring database users get metadata access only. Never give the watchdog an application or superuser login.
 - Sync the retention archive off the host.
 - Point an external uptime monitor at something that goes quiet when the host does.

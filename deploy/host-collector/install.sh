@@ -22,10 +22,31 @@ tool_for() {
   esac
 }
 
+# A setting from the unit, including drop-ins (`systemctl edit`).
+unit_env() { systemctl show -p Environment --value "$UNIT" 2> /dev/null | tr ' ' '\n' | sed -n "s/^$1=//p" | tail -n 1; }
+
 verify() {
   systemctl is-active --quiet "$UNIT" || { echo "FAIL: $UNIT is not active" >&2; return 1; }
-  local file age tool bad=0
-  for file in docker.json network.json fail2ban.json host.json collector.json; do
+  local file age tool auth gid mode bad=0 files="docker.json network.json fail2ban.json host.json collector.json"
+  # The sign-in log copy exists only where the host has the log. The watchdog container reads it by group.
+  auth="$(unit_env SECURITY_WATCHDOG_AUTH_LOG)"
+  auth="${auth:-/var/log/auth.log}"
+  if [ -f "$auth" ]; then
+    files="$files auth.log"
+    gid="$(unit_env SECURITY_WATCHDOG_AUTH_LOG_GID)"
+    gid="${gid:-$(stat -c %g "$auth")}"
+    if [ -f "$OUT/auth.log" ]; then
+      mode="$(stat -c '%a %g' "$OUT/auth.log")"
+      if [ "$mode" != "640 $gid" ]; then
+        echo "FAIL: $OUT/auth.log has mode and group id '$mode', expected '640 $gid'" >&2; bad=1
+      fi
+    fi
+    echo "auth.log copy of $auth: readable by group id $gid (the watchdog needs HOST_LOG_GID=$gid, default 4)"
+    if [ "$gid" = "0" ]; then echo "WARN: only root can read it; see INSTALL.md step 5" >&2; fi
+  else
+    echo "skipped: auth.log ($auth does not exist; see INSTALL.md step 5)"
+  fi
+  for file in $files; do
     tool="$(tool_for "$file")"
     if [ -n "$tool" ] && ! have "$tool"; then echo "skipped: $file ($tool is not installed)"; continue; fi
     if [ ! -f "$OUT/$file" ]; then echo "FAIL: $OUT/$file missing" >&2; bad=1; continue; fi
@@ -56,9 +77,15 @@ done
 # The unit runs a root-owned copy, so nobody who can write the checkout can run code as root.
 install -d -m 0755 -o root -g root "$LIB"
 install -m 0755 -o root -g root "$SRC/$SCRIPT" "$LIB/$SCRIPT"
-# 0755: the watchdog container (uid 1001) reads it through a read-only mount. Files hold no secrets.
+# 0755: the watchdog container (uid 1001) reads it through a read-only mount. The JSON files are 0644 and hold no
+# secrets; the copy of auth.log is 0640, readable by root and one group only.
 install -d -m 0755 -o root -g root "$OUT"
 install -m 0644 "$SRC/$UNIT" "/etc/systemd/system/$UNIT"
+# systemd refuses to start a unit that names a group the host does not have.
+if ! getent group adm > /dev/null; then
+  sed -i '/^SupplementaryGroups=/d' "/etc/systemd/system/$UNIT"
+  echo "WARN: this host has no group adm; see INSTALL.md step 5 to give the auth log copy a group" >&2
+fi
 systemctl daemon-reload
 systemctl enable "$UNIT" > /dev/null
 systemctl restart "$UNIT"

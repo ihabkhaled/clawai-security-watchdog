@@ -93,24 +93,35 @@ The log files must be readable by group `HOST_LOG_GID` (default `4`, `adm` on De
 
 ## 5. Auth log and your sign-in routes
 
-Mounted from `/var/log/auth.log`, that one file only. Set `HOST_AUTH_LOG=/var/log/secure` in `.env` on RHEL-like systems, or
-`/dev/null` if the host has none.
+The host collector (step 6) copies new lines of `/var/log/auth.log` into its own folder, which the watchdog already mounts. So
+ssh and sudo are watched once you install it. Until then the log watcher shows **idle** (`input-missing:os-auth`); it reads your
+nginx logs all the same.
 
-**Limitation:** after logrotate replaces the file, the container still reads the old one. Recreate the watchdog from logrotate,
-for example in `/etc/logrotate.d/rsyslog`, inside `postrotate`:
+The log file itself is never mounted: a single-file mount keeps the old file after logrotate replaces it, and the watchdog would
+stop seeing sign-ins. Only that one log is copied, with mode `0640` and the group of the original (`adm` on Debian and Ubuntu).
 
-```bash
-cd /path/to/clawai-security-watchdog && docker compose up -d --no-deps --force-recreate watchdog
-```
-
-**Opt-in instead: mount the log folder.** Rotation then needs no hook. The price: the container can read every file in that
-folder that group `HOST_LOG_GID` may read, and system logs can hold passwords and tokens. Use it only if you accept that, or
-point it at a folder that holds nothing but the auth log (rsyslog can write it there). In `.env`:
+**Another path or group**, for example RHEL, where the log is `/var/log/secure` and only root can read it:
 
 ```bash
-HOST_AUTH_LOG=/var/log
-WATCHDOG_OS_AUTH_LOG_PATHS=/host/auth.log/auth.log
+sudo systemctl edit security-watchdog-collector
 ```
+
+```ini
+[Service]
+Environment=SECURITY_WATCHDOG_AUTH_LOG=/var/log/secure
+Environment=SECURITY_WATCHDOG_AUTH_LOG_GID=4
+```
+
+```bash
+sudo systemctl restart security-watchdog-collector
+```
+
+`SECURITY_WATCHDOG_AUTH_LOG_GID` is the group that may read the copy; it must equal `HOST_LOG_GID` in `.env` (default `4`). The
+collector can only give the file to a group it belongs to, root or `adm`. For any other group, add
+`SupplementaryGroups=<name>` to the same drop-in.
+
+No auth log on this host (journal only)? Install `rsyslog` so the file exists, or set `WATCHDOG_OS_AUTH_LOG_PATHS=,` in `.env`
+to stop watching it.
 
 Tell the watchdog where your users sign in, so it can spot password guessing. The default is
 `/api/v1/auth/login,/api/auth/login,/auth/login,/login`:
@@ -122,7 +133,8 @@ WATCHDOG_LOGIN_PATHS=/api/session,/api/auth/login
 ## 6. Host collector
 
 Containers, open ports, host health and fail2ban are invisible from inside a container. Rather than giving the watchdog the Docker
-socket (which is root on your server), a small root service on the host writes read-only snapshots every 15 seconds.
+socket (which is root on your server), a small root service on the host writes read-only snapshots every 15 seconds, and keeps
+the copy of the auth log from step 5.
 
 Read `deploy/host-collector/` first, then:
 
@@ -132,7 +144,7 @@ sudo bash deploy/host-collector/install.sh --check
 ```
 
 It writes to `/var/lib/security-watchdog/host`, which the compose file mounts. Run `docker compose up -d` again.
-`--check` skips the parts whose program is not installed, for example fail2ban.
+`--check` skips the parts whose program is not installed, for example fail2ban, and says which group can read the auth log copy.
 
 Tell the watchdog which containers are yours, in `.env`. There is no built-in list: while a list is empty, its check is off.
 
@@ -214,12 +226,43 @@ Then run `docker compose up -d`.
 Notes:
 
 - Postgres must use `scram-sha-256` passwords. md5 and cleartext are refused.
-- A Redis ACL user disappears when Redis restarts, unless you use an `aclfile`. Run the script again.
+- A Redis ACL user lives in memory, so a Redis restart drops it. See below to keep it.
 - The script never puts a password on a command line.
 - The Redis monitoring user can read every Redis user's password hash (`ACL LIST`) and can empty the failed-login log
   (`ACL LOG RESET`). The watcher needs `ACL LIST` and `ACL LOG`, and Redis cannot narrow them. Use long random Redis
   passwords.
 - For a managed database, create the user by hand with the grants shown in the script and set the URL yourself.
+
+### Keep the Redis user across restarts
+
+`deploy/db-provision/redis-monitor-entrypoint.sh` declares the user again every time Redis starts, by password hash, with the
+same rights. It is written for the official `redis` image.
+
+Copy it next to your application's compose file (Redis will need it every time it starts):
+
+```bash
+cp deploy/db-provision/redis-monitor-entrypoint.sh /path/to/your-app/
+```
+
+In that compose file:
+
+```yaml
+services:
+  redis:
+    # Keep your own `command:`. Without one, plain redis-server starts.
+    entrypoint: ['/bin/sh', '/usr/local/bin/redis-monitor-entrypoint.sh']
+    environment:
+      WATCHDOG_DB_MONITOR_PASSWORD: ${WATCHDOG_DB_MONITOR_PASSWORD:-}
+    volumes:
+      - ./redis-monitor-entrypoint.sh:/usr/local/bin/redis-monitor-entrypoint.sh:ro
+```
+
+Add the `WATCHDOG_DB_MONITOR_PASSWORD=...` line from the watchdog's `.env` to the env file your application's compose reads, then
+recreate Redis once, at a quiet moment: `docker compose up -d redis`. Recreating drops a network added with
+`docker network connect`, so connect it again (or declare it in the compose file).
+
+With no password, or one that is not at least 24 hex characters, Redis starts as before without the user. The same when you
+already use an `aclfile`: there, run the provisioning script once and then `ACL SAVE` as a Redis admin.
 
 ## 9. Email and webhook
 

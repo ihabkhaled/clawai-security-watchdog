@@ -68,7 +68,7 @@ jobs:
       - name: Host collector tests
         run: python3 -I -m unittest discover -s deploy/host-collector -v
       - name: Shell scripts
-        run: shellcheck deploy/db-provision/provision.sh deploy/host-collector/install.sh
+        run: shellcheck deploy/db-provision/provision.sh deploy/db-provision/redis-monitor-entrypoint.sh deploy/host-collector/install.sh
       - name: Compose file
         env:
           WATCHDOG_MONGO_PASSWORD: ci-only-not-used
@@ -101,7 +101,6 @@ jobs:
         run: |
           export WATCHDOG_MONGO_PASSWORD="$(openssl rand -hex 24)"
           export HOST_NGINX_LOG_DIR="$RUNNER_TEMP/nginx-logs"
-          export HOST_AUTH_LOG=/dev/null
           export HOST_COLLECTOR_DIR="$RUNNER_TEMP/collector"
           export HOST_IP_DATA_DIR="$RUNNER_TEMP/ip-data"
           mkdir -p "$HOST_NGINX_LOG_DIR" "$HOST_COLLECTOR_DIR" "$HOST_IP_DATA_DIR"

@@ -81,6 +81,9 @@ The log watcher tails the configured files and parses each line by file type: ng
 auth. An access line gives address, time, method, path, status, bytes sent, referer and user agent; the extended log format adds
 request id, timing, upstream, host and the scanner and crawler fields. See [INSTALL](../INSTALL.md).
 
+With Docker Compose the OS auth log is not mounted. The host collector copies its new lines into the collector folder, so a log
+rotation cannot leave the watcher reading the old file.
+
 An unreadable status does not drop the line, it becomes outcome `unknown`. Lines that cannot be parsed are counted and reported
 as a `monitoring-gap`, at most once per file per hour.
 
