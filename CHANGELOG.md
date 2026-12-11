@@ -16,8 +16,8 @@ First standalone version. The code moved here from the private repository where 
   `WATCHDOG_AI_*_BASE_URL` must use it.
 - Reading a sudoers file (`cat`, `ls`, `grep` and the like at their system path) is no longer reported as editing it, unless
   the sudo line sets `ENV=` or `CHROOT=`.
-- A container left running under compose's temporary name, with its own service's image, is still reported, but as suspicious
-  instead of a confirmed threat.
+- A container left running under compose's temporary name stays a confirmed threat (anyone with Docker can fake the name
+  and the image); the alert now says to check that the deploy finished.
 
 ### Self-protection, an outside check and AI advice in email
 
