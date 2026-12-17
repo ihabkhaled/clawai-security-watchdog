@@ -89,7 +89,7 @@ services:
       - data
 
   mongo:
-    image: mongo:7
+    image: mongo:9
     restart: unless-stopped
     logging: *logging
     # Runs as the image's mongodb user, so it needs no capability at all.
