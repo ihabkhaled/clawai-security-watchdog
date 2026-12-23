@@ -7,6 +7,11 @@ releases. Until 1.0, anything may change between versions.
 
 First standalone version. The code moved here from the private repository where it was built.
 
+### Spreadsheet exports guard hidden formula starts
+
+- A CSV cell that starts with `=`, `+`, `-` or `@` already got a leading quote. It now also does so when the sign is in its
+  full-width, small or raised form, or sits behind characters nobody sees (zero-width, direction marks, control characters).
+
 ### AI advice runs by itself, and two false alarms
 
 - **AI advice has one fixed limit instead of a spend cap:** at most 3 model calls a minute and 30 an hour. The daily cap and
