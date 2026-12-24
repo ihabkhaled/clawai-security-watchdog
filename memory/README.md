@@ -2,6 +2,13 @@
 
 What went wrong or surprised us, newest first, so nobody learns it twice. One entry per lesson: what happened, the cause, what to do.
 
+## 2026-12-24: the Node version was written in several places
+
+- **What happened:** two Dockerfiles and CI each named a Node line (26, 22), and the floor check in the service image
+  allowed releases that newer security fixes had made unsafe.
+- **Cause:** a floating tag and a hand-copied list, with nothing comparing them.
+- **Do:** change `.nvmrc`, run `node tools/node-runtime.mjs --sync`. CI refuses the rest.
+
 ## 2026-12-24: an alarm about something that never existed
 
 - **What happened:** a container that was listed as known, but had never been started, was reported as missing.

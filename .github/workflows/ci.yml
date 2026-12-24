@@ -23,7 +23,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 26
+          node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: package-lock.json
       - run: npm ci
@@ -48,7 +48,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 26
+          node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: dashboard/package-lock.json
       - run: npm ci
@@ -67,6 +67,8 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - run: node --test tools/docs-with-code.test.mjs
+      - run: node --test tools/node-runtime.test.mjs
+      - run: node tools/node-runtime.mjs --check
       - name: Every commit that changes code changes a document
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}

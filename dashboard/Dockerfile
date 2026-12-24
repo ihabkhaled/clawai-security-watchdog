@@ -1,6 +1,11 @@
 # Build the static files, then serve them with nginx as a non-root user.
-# Build context is this folder: docker build -t watchdog-dashboard ./dashboard
-FROM node:22-alpine AS build
+# Build context is this folder:
+#   docker build --build-arg NODE_VERSION="$(cat .nvmrc)" -t watchdog-dashboard ./dashboard
+ARG NODE_VERSION
+
+FROM node:${NODE_VERSION}-alpine AS build
+ARG NODE_VERSION
+RUN node -e "if(process.versions.node!==process.env.NODE_VERSION){console.error('Node '+process.version+' is not the NODE_VERSION build argument '+process.env.NODE_VERSION);process.exit(1)}"
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund

@@ -1,8 +1,12 @@
 # Security Watchdog service image. The dashboard has its own image (dashboard/Dockerfile).
 
-FROM node:26-bookworm-slim AS base
-# Refuses a Node build below the security floor (CVE-2026-111497).
-RUN node -e "const[a,b,c]=process.versions.node.split('.').map(Number),f={22:[23,4],24:[22,1],26:[12,1]}[a];if(!(a>26||f&&(b>f[0]||b===f[0]&&c>=f[1]))){console.error('Node '+process.version+' is below the CVE-2026-111497 floor');process.exit(1)}"
+# The version comes from .nvmrc through node-runtime.yml (compose) or --build-arg. No default on purpose.
+ARG NODE_VERSION
+
+FROM node:${NODE_VERSION}-bookworm-slim AS base
+# Refuses a base image whose Node is not the version asked for.
+ARG NODE_VERSION
+RUN node -e "if(process.versions.node!==process.env.NODE_VERSION){console.error('Node '+process.version+' is not the NODE_VERSION build argument '+process.env.NODE_VERSION);process.exit(1)}"
 # Debian base, not Alpine: the native TypeScript compiler ships glibc binaries only.
 WORKDIR /app
 

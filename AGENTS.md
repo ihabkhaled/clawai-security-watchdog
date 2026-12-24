@@ -91,6 +91,7 @@ Report their real results. A skipped step is reported as skipped.
 
 ## Always
 
+- The Node version is edited in `.nvmrc` only ([skills/update-node.md](skills/update-node.md)); `node-runtime.yml` is generated.
 - Test first for a detector: one hit and the near misses.
 - `rawEvidence.kind` on every event, plus a catalog entry.
 - Fail toward alerting on errors and unknown values.

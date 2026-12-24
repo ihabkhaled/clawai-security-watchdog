@@ -16,6 +16,7 @@ x-logging: &logging
 
 services:
   watchdog:
+    extends: { file: node-runtime.yml, service: node-runtime }
     build:
       context: .
     image: security-watchdog:local
@@ -115,6 +116,7 @@ services:
       - data
 
   dashboard:
+    extends: { file: node-runtime.yml, service: node-runtime }
     build:
       context: ./dashboard
     image: security-watchdog-dashboard:local

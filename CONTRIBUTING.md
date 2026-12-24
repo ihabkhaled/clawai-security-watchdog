@@ -6,7 +6,7 @@ For a security vulnerability, do not open a public issue. See [SECURITY.md](SECU
 
 ## Setup
 
-You need Node 22 or newer. MongoDB is needed only to run the service, not for the unit tests.
+You need Node 22.24.0+, 24.24.0+ or 26.15.1+ (`.nvmrc` names the one the images and CI use). MongoDB is needed only to run the service, not for the unit tests.
 
 ```bash
 git clone https://github.com/ihabkhaled/clawai-security-watchdog.git
@@ -46,6 +46,11 @@ The host collector has its own tests:
 ```bash
 python3 -I -m unittest discover -s deploy/host-collector -p 'test_*.py'
 ```
+
+## Node version
+
+`.nvmrc` is the only place the Node version is edited. To change it, follow [skills/update-node.md](skills/update-node.md).
+No Dockerfile, compose file or workflow names a version; `node tools/node-runtime.mjs --check` (run in CI) refuses one that does.
 
 ## Code rules
 

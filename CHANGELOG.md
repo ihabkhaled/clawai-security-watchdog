@@ -7,6 +7,14 @@ releases. Until 1.0, anything may change between versions.
 
 First standalone version. The code moved here from the private repository where it was built.
 
+### One place for the Node version
+
+- `.nvmrc` (26.15.1, which carries the December 2026 Node security fixes) is now the only place the version is written. Before,
+  the service image and CI used whatever `26` meant that day and the dashboard was built on 22.
+- `docker compose up -d --build` needs no change: `node-runtime.yml` passes the version to both images. A plain `docker build`
+  needs `--build-arg NODE_VERSION="$(cat .nvmrc)"` and fails without it.
+- Running outside Docker needs Node 22.24.0+, 24.24.0+ or 26.15.1+.
+
 ### Every change is documented, by every agent
 
 - The Akinator pass now runs on every change with no command. It is in `skills/akinator`, and every agent file points at it.

@@ -1,0 +1,6 @@
+# Generated from .nvmrc by `node tools/node-runtime.mjs --sync`. Do not edit.
+services:
+  node-runtime:
+    build:
+      args:
+        NODE_VERSION: '26.15.1'
