@@ -169,7 +169,7 @@ The collector itself runs on the host, so these are **not** `.env` lines. Set th
 
 ## Containers
 
-Names are compose service names. While a list is empty, its check is off.
+Names are compose service names. While a list is empty, its check is off. A listed service is reported as missing only after it was seen running; one that never ran on this host (an optional service) raises nothing.
 
 | Variable                                    | Default  | Meaning                                                            |
 | ------------------------------------------- | -------- | ------------------------------------------------------------------ |

@@ -23,6 +23,8 @@ export interface ContainerWatcherDeps {
 interface SeenContainer {
   id: string;
   composeService: string;
+  /** True once this name was seen running. A container never seen running is not "missing" when it goes. */
+  wasRunning: boolean;
   /** Consecutive new snapshots this container name was absent from. */
   missingStreak: number;
 }
@@ -113,6 +115,8 @@ export class ContainerWatcher {
       this.seen.set(container.name, {
         id: container.id,
         composeService: container.composeService,
+        wasRunning:
+          container.state === 'running' || (this.seen.get(container.name)?.wasRunning ?? false),
         missingStreak: 0,
       });
       const restartsInWindow = this.restartTracker.recordAndCountInWindow(
@@ -134,6 +138,7 @@ export class ContainerWatcher {
       entry.missingStreak += 1;
       this.restartTracker.forget(entry.id);
       const gone =
+        entry.wasRunning &&
         entry.missingStreak >= this.config.missingSnapshotsThreshold &&
         // A recreate temp name disappears because compose renames it, not because it died.
         !isRecreateTempName(name) &&

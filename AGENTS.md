@@ -72,6 +72,13 @@ Report their real results. A skipped step is reported as skipped.
 - Update the docs the change makes wrong, in the same change. Update [CHANGELOG.md](CHANGELOG.md).
 - Close a gap? Remove it from [docs/ROADMAP.md](docs/ROADMAP.md) and from the README.
 
+## Reporting progress
+
+When work has two or more parts, answer "progress?" with one board: the whole job first, then each part, then the unfinished
+tasks and sub-tasks. Each row has a bar and a step that has proof behind it: waiting 0%, started 10%, writing 30%, testing 50%,
+checking 70%, finished 100%. "Written" is never shown as "released". While agents work, check it every 30 seconds and post it
+when it changes.
+
 ## Style
 
 Short, plain English in docs and messages.

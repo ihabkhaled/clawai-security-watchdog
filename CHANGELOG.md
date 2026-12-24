@@ -7,6 +7,13 @@ releases. Until 1.0, anything may change between versions.
 
 First standalone version. The code moved here from the private repository where it was built.
 
+### A container that never ran is not "missing"
+
+- `container-missing` is now raised only for a known container that was **seen running** and then left the host snapshot. One
+  that was never seen at all, or only ever seen `created` (never started), no longer raises it when it goes. This lets you list
+  optional services (a feature you switch on later) in `WATCHDOG_EXTRA_KNOWN_CONTAINERS` without alarms on hosts that do not
+  run them.
+
 ### Spreadsheet exports guard hidden formula starts
 
 - A CSV cell that starts with `=`, `+`, `-` or `@` already got a leading quote. It now also does so when the sign is in its
