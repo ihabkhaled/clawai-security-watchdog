@@ -26,4 +26,7 @@
 - [Attack signature reference](signature-reference.md)
 - [Outcome coverage](outcome-coverage.md): what each detector can prove, and which cannot fire
 - [Roadmap](ROADMAP.md): known gaps
+- [Decision log](decisions/README.md): what was decided and why
+- [Lessons](../memory/README.md): what went wrong and how to avoid it
+- [Akinator pass](../skills/akinator/SKILL.md): how every change is documented
 - [Contributing](../CONTRIBUTING.md)

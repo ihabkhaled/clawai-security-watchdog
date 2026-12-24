@@ -57,6 +57,22 @@ jobs:
       - run: npm run build
       - run: npm audit --omit=dev --audit-level=high
 
+  docs-with-code:
+    name: Documents move with code
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: node --test tools/docs-with-code.test.mjs
+      - name: Every commit that changes code changes a document
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: node tools/docs-with-code.mjs --range "$BASE..$HEAD_SHA"
+
   deploy-files:
     name: Deploy files (collector test, shell, compose, nginx)
     runs-on: ubuntu-latest

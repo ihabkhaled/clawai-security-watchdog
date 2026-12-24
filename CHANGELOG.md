@@ -7,6 +7,12 @@ releases. Until 1.0, anything may change between versions.
 
 First standalone version. The code moved here from the private repository where it was built.
 
+### Every change is documented, by every agent
+
+- The Akinator pass now runs on every change with no command. It is in `skills/akinator`, and every agent file points at it.
+- A commit that changes code without a document is refused by CI (`tools/docs-with-code.mjs`).
+- New [decision log](docs/decisions/README.md) and [lessons](memory/README.md).
+
 ### A container that never ran is not "missing"
 
 - `container-missing` is now raised only for a known container that was **seen running** and then left the host snapshot. One

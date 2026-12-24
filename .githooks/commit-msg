@@ -1,0 +1,3 @@
+#!/bin/sh
+set -eu
+node tools/docs-with-code.mjs --message "$1"

@@ -14,6 +14,31 @@ static dashboard in `dashboard/`. The repository is **public**.
 2. [docs/architecture.md](docs/architecture.md).
 3. For a detector or watcher: [CONTRIBUTING.md](CONTRIBUTING.md#how-to-add-a-detector).
 
+## Akinator, on every change
+
+No command is needed, and a missing plugin is no excuse. Every prompt that can change this repository, by any person, agent or
+tool, runs the pass in [skills/akinator/SKILL.md](skills/akinator/SKILL.md): ask, resolve, audit, plan, implement, document,
+skillify, rule, contextify, memoize, index and sync, verify.
+
+**This repository is its own knowledge base.** There is no other wiki or tracker. Whatever is decided, learned or asked for is
+written here in the same commit as the code, however small it looks:
+
+| What                                        | Where                                                 |
+| ------------------------------------------- | ----------------------------------------------------- |
+| A decision, small or large, with its reason | [docs/decisions/README.md](docs/decisions/README.md)  |
+| A lesson, a trap, a failure and its cause   | [memory/README.md](memory/README.md)                  |
+| Something that must always or never happen  | This file and [CONTRIBUTING.md](CONTRIBUTING.md)      |
+| Steps done twice                            | A page in `skills/`, or a runbook in `docs/runbooks/` |
+| Behaviour, settings, data and routes        | The matching page in [docs/README.md](docs/README.md) |
+| What changed for the person running it      | [CHANGELOG.md](CHANGELOG.md)                          |
+
+**This is checked, not only asked.** A commit that changes code carries a `Docs: updated <what>` line and changes a document, or
+says `Docs: none - <reason>`. `tools/docs-with-code.mjs` refuses the rest: in CI for every push, and on your machine after
+`git config core.hooksPath .githooks`. The check proves that a document moved, not that it says enough: before finishing, go
+through the whole request once more and write down every decision in it. An unknown
+is written as `_Unknown - ask the owner and record the answer._`, never guessed. The repository is public: a private fact is left
+out, and the reply says so.
+
 ## Map
 
 | Path                   | What                                                 |
@@ -31,7 +56,9 @@ static dashboard in `dashboard/`. The repository is **public**.
 | `tools/`               | Attack replay against a local stack                  |
 | `dashboard/`           | Web UI, its own package                              |
 | `deploy/`              | Host collector, nginx snippets, fail2ban, DB users   |
-| `docs/`                | Documentation                                        |
+| `docs/`                | Documentation, with the decision log                 |
+| `skills/`              | Procedures, with the Akinator pass                   |
+| `memory/`              | Lessons learned, dated                               |
 
 ## Commands
 
