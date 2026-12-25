@@ -93,7 +93,7 @@ Report their real results. A skipped step is reported as skipped.
 
 - Nobody waits idle for a build or a release. One agent follows it and checks the result; the others go on coding, testing and
   preparing the next commit. Tested means committed and pushed. When a newer version goes out, the follower moves to that one,
-  because it holds the older ones.
+  because it holds the older ones. Only one landing at a time; everybody else keeps working meanwhile.
 - `git pull` before doing anything. With unsaved work: fetch, move forward only and merge the files changed on both sides three-way,
   keeping every unsaved line; never stash, `reset --hard` or checkout.
 - The Node version is edited in `.nvmrc` only ([skills/update-node.md](skills/update-node.md)); `node-runtime.yml` is generated.
