@@ -1,9 +1,20 @@
 version: 2
 updates:
   - package-ecosystem: npm
-    directories:
-      - /
-      - /dashboard
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+    groups:
+      npm-minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # typescript-eslint does not accept TypeScript 7 yet: the install itself fails.
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
+
+  - package-ecosystem: npm
+    directory: /dashboard
     schedule:
       interval: weekly
     open-pull-requests-limit: 10
@@ -22,6 +33,10 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      # A MongoDB major is a data upgrade done one major at a time, never a pull request.
+      - dependency-name: mongo
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: github-actions
     directory: /
