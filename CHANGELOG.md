@@ -16,6 +16,7 @@ First standalone version. The code moved here from the private repository where 
   shorter. All five are fixed; behaviour is unchanged.
 - Not taken: TypeScript 7 for the service (typescript-eslint does not support it yet) and MongoDB 9 (a database upgrade
   has to go through MongoDB 8 first).
+- The MongoDB driver is now version 8. No setting, stored data or behaviour changes.
 
 ### One place for the Node version
 
