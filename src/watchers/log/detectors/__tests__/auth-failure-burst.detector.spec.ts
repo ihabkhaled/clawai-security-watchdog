@@ -28,11 +28,10 @@ describe('AuthFailureBurstDetector', () => {
 
   it('does not count failures from different sources together', () => {
     const detector = new AuthFailureBurstDetector(config);
-    let finding = null;
     for (let i = 0; i < 4; i += 1) {
-      finding = detector.observeAuthFailure('198.51.100.9', 1_000 * i);
+      detector.observeAuthFailure('198.51.100.9', 1_000 * i);
     }
-    finding = detector.observeAuthFailure('203.0.113.1', 5_000);
+    const finding = detector.observeAuthFailure('203.0.113.1', 5_000);
     expect(finding).toBeNull();
   });
 

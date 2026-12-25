@@ -76,7 +76,7 @@ export class LogWatcherEngine {
 
   /** Loads the persisted ssh-source baseline once, before any line is read; a failed load alerts on every new source. */
   async initAuthBaseline(): Promise<void> {
-    let stored: Set<string> | null = null;
+    let stored: Set<string> | null;
     try {
       stored = await this.authBaseline.load();
     } catch (error) {

@@ -110,7 +110,7 @@ export class HostWatcher {
     current: readonly { user: string; from: string }[],
   ): Promise<ReadonlySet<string>> {
     if (this.knownLogins !== null) return this.knownLogins;
-    let stored: Set<string> | null = null;
+    let stored: Set<string> | null;
     try {
       stored = await this.baseline.load();
     } catch (error) {

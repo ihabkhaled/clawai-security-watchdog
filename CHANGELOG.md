@@ -7,6 +7,16 @@ releases. Until 1.0, anything may change between versions.
 
 First standalone version. The code moved here from the private repository where it was built.
 
+### Dependencies
+
+- Updated in one batch: eslint 10.17, `@eslint/js` 10, typescript-eslint 8.77, eslint-plugin-unicorn 81, eslint-plugin-import-x,
+  prettier, mongodb 7.10.1, nodemailer 10.6.10 and `@types/node` 26. In the dashboard: TypeScript 7.1, Vite, jsdom,
+  `@types/react`, and the web server image moves to nginx 1.31.
+- The new lint rules found four values that were assigned and never read and one condition that optional chaining says
+  shorter. All five are fixed; behaviour is unchanged.
+- Not taken: TypeScript 7 for the service (typescript-eslint does not support it yet) and MongoDB 9 (a database upgrade
+  has to go through MongoDB 8 first).
+
 ### One place for the Node version
 
 - `.nvmrc` (26.15.1, which carries the December 2026 Node security fixes) is now the only place the version is written. Before,
