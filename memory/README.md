@@ -2,6 +2,12 @@
 
 What went wrong or surprised us, newest first, so nobody learns it twice. One entry per lesson: what happened, the cause, what to do.
 
+## 2026-12-31: a sync carried one feature and left others behind
+
+- **What happened:** code added upstream over several days was missing here; only the feature last worked on had been ported.
+- **Cause:** the sync was written per feature, not by listing every change since the last one.
+- **Do:** list every change to the service since the last sync, port it or record why not.
+
 ## 2026-12-24: the Node version was written in several places
 
 - **What happened:** two Dockerfiles and CI each named a Node line (26, 22), and the floor check in the service image

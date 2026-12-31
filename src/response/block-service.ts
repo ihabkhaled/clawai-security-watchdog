@@ -4,6 +4,8 @@ import { canonicalHostAddress, parseAddress } from '../ip-intel/ip-address';
 import type { OwnWorkLabeller } from '../own-pass/own-work-labeller';
 import type { WatchdogEvent } from '../shared/event-bus';
 import { logger } from '../shared/logger';
+import type { AccountBlockResult, AccountUnblockRequest } from './account-block.client';
+import { ACCOUNT_BLOCK_MS, accountsHeldUntil, canUnblock } from './account-hold';
 import { AttackConfidence } from './attack-confidence';
 import { isInRanges, isNonPublicAddress, type AddressRange } from './protected-addresses';
 import {
@@ -40,6 +42,13 @@ export interface BlockServiceDeps {
   adminsKnown: () => boolean;
   crawlerRanges: () => Promise<AddressRange[] | null>;
   ownAddresses: () => Promise<Set<string>>;
+  /**
+   * Blocks the accounts that attacked from a blocked address. Optional: without it only the address
+   * is blocked. A throw never stops the address block. Only called when the address will be blocked.
+   */
+  blockAccounts?: (address: string, kind: string) => Promise<AccountBlockResult>;
+  /** Undoes `blockAccounts` for one block. A throw stops the unblock, so it can be tried again. */
+  unblockAccounts?: (request: AccountUnblockRequest) => Promise<void>;
   publish: (active: readonly BlockRecord[], now: Date) => Promise<void>;
   /**
    * Names the own-work actor of an event. An address is left alone only when EVERY finding waiting
@@ -51,8 +60,9 @@ export interface BlockServiceDeps {
 
 /**
  * Turns confirmed attacks into 24-hour blocks. It only ever decides and records; the host
- * helper touches the firewall. Every doubt (a check that cannot be made) means no block. It never
- * signs an account out, and it never reads anything an AI model produced.
+ * helper touches the firewall. Every doubt (a check that cannot be made) means no block. When your
+ * application is connected (`WATCHDOG_ACCOUNT_BLOCK_URL`), it is asked to block the accounts seen on
+ * a blocked address too. It never reads anything an AI model produced.
  */
 export class BlockService {
   private readonly confidence: AttackConfidence;
@@ -104,14 +114,26 @@ export class BlockService {
     });
   }
 
-  /** Lifts an active block. Null when there is no such active block. */
+  /**
+   * Undoes a block: the address, and the accounts and devices blocked with it. Every block of the
+   * address that still holds accounts is undone, because an earlier one may be the one that banned
+   * them. The accounts go first and a failure there throws with nothing changed here. Null when there
+   * is nothing to undo.
+   */
   unblock(id: string, userId: string): Promise<BlockRecord | null> {
     return this.exclusively(async () => {
-      const lifted = await this.deps.store.lift(id, userId, new Date(this.now()));
-      if (lifted !== null) {
-        logger.info({ blockId: id, userId }, 'auto-block: unblocked by an admin');
-        await this.publish();
-      }
+      const now = this.now();
+      const target = await this.deps.store.find(id);
+      if (target === null || !canUnblock(target, now)) return null;
+      const since = new Date(now - ACCOUNT_BLOCK_MS);
+      const others = (await this.deps.store.listByAddressSince(target.address, since)).filter(
+        (block) => block.id !== id && canUnblock(block, now),
+      );
+      for (const block of [target, ...others]) await this.unblockAccounts(block, userId, now);
+      const lifted = await this.deps.store.lift(id, userId, new Date(now));
+      for (const block of others) await this.deps.store.lift(block.id, userId, new Date(now));
+      logger.info({ blockId: id, userId }, 'auto-block: unblocked by an admin');
+      await this.publish();
       return lifted;
     });
   }
@@ -232,12 +254,42 @@ export class BlockService {
 
   private async block(candidate: BlockCandidate): Promise<void> {
     const now = this.now();
+    const accounts = await this.blockAccounts(candidate);
     await this.deps.store.insert({
       ...baseRecord(candidate, now),
       status: 'active',
+      reason: accountReason(candidate.reason, accounts),
       expiresAt: new Date(now + BLOCK_DURATION_MS),
+      accountIds: this.deps.blockAccounts === undefined ? [] : (accounts?.accountIds ?? null),
     });
-    logger.warn({ kind: candidate.kind }, 'auto-block: an attacking address is blocked for 24 h');
+    logger.warn(
+      { kind: candidate.kind, accounts: accounts?.blockedUserIds.length ?? 0 },
+      'auto-block: an attacking address is blocked for 24 h',
+    );
+  }
+
+  /** The accounts your application blocked, or null when that step failed or is not wired. */
+  private async blockAccounts(candidate: BlockCandidate): Promise<AccountBlockResult | null> {
+    if (this.deps.blockAccounts === undefined) return null;
+    try {
+      return await this.deps.blockAccounts(candidate.address, candidate.kind);
+    } catch (error) {
+      logger.warn(
+        { error: String(error) },
+        'auto-block: the accounts behind an attacking address could not be blocked; the address still is',
+      );
+      return null;
+    }
+  }
+
+  private async unblockAccounts(block: BlockRecord, userId: string, now: number): Promise<void> {
+    if (this.deps.unblockAccounts === undefined || accountsHeldUntil(block, now) === null) return;
+    await this.deps.unblockAccounts({
+      ip: block.address,
+      blockedAt: block.createdAt,
+      actorUserId: userId,
+      accountIds: block.accountIds ?? null,
+    });
   }
 
   private async recordSkip(candidate: BlockCandidate, reason: SkipReason): Promise<void> {
@@ -252,6 +304,14 @@ export class BlockService {
 interface PendingBlock {
   candidate: BlockCandidate;
   events: WatchdogEvent[];
+}
+
+/** The detector's reason, plus what was done to the accounts behind it when that is known. */
+function accountReason(reason: string, accounts: AccountBlockResult | null): string {
+  if (accounts === null) return reason;
+  return `${reason} | accounts blocked: ${String(accounts.blockedUserIds.length)}, devices blocked: ${String(
+    accounts.markedDevices,
+  )}`;
 }
 
 function baseRecord(candidate: BlockCandidate, now: number): BlockRecord {

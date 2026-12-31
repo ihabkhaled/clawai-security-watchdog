@@ -15,6 +15,8 @@ How data moves between these collections: [architecture](architecture.md).
 | `watchdog_findings`              | A remembered baseline entry                     | log, host and cert-vuln watchers | Baselines never          |
 | `watchdog_heartbeat_history`     | A watcher's state at one moment                 | HTTP server                      | TTL index                |
 | `watchdog_own_passes`            | An accepted own-work pass (never its signature) | the own-pass routes              | Never                    |
+| `watchdog_alert_evidence`        | Log rows saved for one alert                    | log evidence                     | Archived, then deleted   |
+| `watchdog_metric_alerts`         | The metric alerts firing at the last read       | operations                       | Single document          |
 | `watchdog_alert_triage`          | Notes, snooze and resolution of one alert       | triage                           | Never                    |
 | `watchdog_suppressions`          | One "do not tell me about this" rule            | triage                           | Rules expire; rows stay  |
 | `watchdog_triage_audit`          | Who changed what in triage                      | triage                           | Never                    |

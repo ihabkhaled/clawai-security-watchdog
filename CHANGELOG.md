@@ -17,6 +17,14 @@ First standalone version. The code moved here from the private repository where 
 - New route `POST response/blocks`: block one address for 24 hours, under every never-block rule.
 - Security fix: an IPv4-mapped source (`::ffff:a.b.c.d`) is now covered by the never-block and admin rules.
 
+### Accounts, log evidence, metric alerts and alert detail
+
+- Optional account blocking: your application is asked to block the accounts behind a blocked address, and Unblock frees them.
+- Optional log evidence: the log rows around a high alert are saved. Off by default.
+- Optional: firing Prometheus alerts become watchdog alerts.
+- The alert detail answer carries the caught database query and what else was seen from the same source.
+- Our own `pg_dump` over the database's local socket no longer raises an injection alert.
+
 ### Dependencies
 
 - Updated in one batch: eslint 10.17, `@eslint/js` 10, typescript-eslint 8.77, eslint-plugin-unicorn 81, eslint-plugin-import-x,

@@ -60,7 +60,8 @@ Run the installer again after an update that changes `deploy/auto-block/`. It ne
 
 ## Undo one block
 
-Dashboard: **Blocks > Unblock**. The address is then protected from automatic blocking for 7 days.
+Dashboard: **Blocks > Unblock**. The address is then protected from automatic blocking for 7 days. With account blocking
+connected, its accounts and devices are freed too; if your application cannot be reached, nothing changes and you try again.
 
 If you are the one blocked, connect from another network (or your provider's console) and run:
 

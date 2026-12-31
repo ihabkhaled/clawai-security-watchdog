@@ -295,6 +295,39 @@ Off until an admin turns it on. See [the runbook](runbooks/auto-block.md).
 
 `WATCHDOG_MONITORED_DOMAINS` is also read: the addresses those names resolve to are never blocked.
 
+## Account blocking
+
+Off until both are set. Then, when an address is blocked automatically, your application is asked to block its accounts too.
+
+| Variable                       | Default    | Meaning                                                                      |
+| ------------------------------ | ---------- | ---------------------------------------------------------------------------- |
+| `WATCHDOG_ACCOUNT_BLOCK_URL`   | none (off) | Base URL. The watchdog sends `POST <url>/attack-block` and `/attack-unblock` |
+| `WATCHDOG_ACCOUNT_BLOCK_TOKEN` | none       | Sent as `Authorization: Bearer <token>`                                      |
+
+`attack-block` receives `{ ip, attackKind, blockDays: 7, lookbackDays: 30 }` and must answer
+`{ blockedUserIds: [], accountIds: [], markedDevices: 0 }`. `attack-unblock` receives
+`{ ip, blockedAt, actorUserId, accountIds? }`; any 2xx answer is success, and it must be safe to repeat. Never block an
+administrator account.
+
+## Log evidence
+
+Saves the log rows around each new high threat alert. Off by default. Your log service answers
+`GET <url>/window?from&to&services&requestId` with `{ rows, truncated }`.
+
+| Variable                            | Default    | Meaning                                                    |
+| ----------------------------------- | ---------- | ---------------------------------------------------------- |
+| `WATCHDOG_EVIDENCE_ENABLED`         | `false`    | `true` turns it on                                         |
+| `WATCHDOG_LOG_WINDOW_URL`           | none (off) | Base URL of the log service                                |
+| `WATCHDOG_LOG_WINDOW_TOKEN`         | none       | Sent as `Authorization: Bearer <token>`                    |
+| `WATCHDOG_LOG_SERVICES`             | none       | Service names to read, comma separated. Others are dropped |
+| `WATCHDOG_EVIDENCE_DELAY_SECONDS`   | `60`       | Wait for late lines, 10 to 600                             |
+| `WATCHDOG_EVIDENCE_WINDOW_SECONDS`  | `60`       | Time read each side of the event, 10 to 240                |
+| `WATCHDOG_EVIDENCE_MAX_ROWS`        | `100`      | Rows per alert, 10 to 200                                  |
+| `WATCHDOG_EVIDENCE_MAX_KILOBYTES`   | `64`       | Text per alert, 8 to 128                                   |
+| `WATCHDOG_EVIDENCE_MAX_PER_HOUR`    | `20`       | Alerts given evidence in an hour, 0 to 100                 |
+| `WATCHDOG_EVIDENCE_TIMEOUT_SECONDS` | `5`        | Longest wait for one read, 1 to 30                         |
+| `WATCHDOG_EVIDENCE_MAX_ATTEMPTS`    | `3`        | Tries after a stopped collection, 1 to 10                  |
+
 ## AI analysis
 
 Off until an admin turns it on in the dashboard, where the provider and model are set. A new model is checked against the
@@ -323,11 +356,13 @@ budget on the provider account.
 
 ## Operations
 
-| Variable                       | Default    | Meaning                                                                                    |
-| ------------------------------ | ---------- | ------------------------------------------------------------------------------------------ |
-| `WATCHDOG_MONITORED_DOMAINS`   | none (off) | The outside check looks at the first name only. List only a host you own                   |
-| `WATCHDOG_DEPLOY_HISTORY_PATH` | none (off) | A file with one line per release: `<UTC time> <40 hex commit> <services...>`               |
-| `WATCHDOG_APP_LOCKFILE_PATH`   | none       | Your application's `package-lock.json`. Without it package weaknesses are shown as unknown |
+| Variable                           | Default    | Meaning                                                                                    |
+| ---------------------------------- | ---------- | ------------------------------------------------------------------------------------------ |
+| `WATCHDOG_MONITORED_DOMAINS`       | none (off) | The outside check looks at the first name only. List only a host you own                   |
+| `WATCHDOG_DEPLOY_HISTORY_PATH`     | none (off) | A file with one line per release: `<UTC time> <40 hex commit> <services...>`               |
+| `WATCHDOG_APP_LOCKFILE_PATH`       | none       | Your application's `package-lock.json`. Without it package weaknesses are shown as unknown |
+| `WATCHDOG_PROMETHEUS_URL`          | none (off) | Read once a minute; each new firing alert becomes a watchdog alert (`critical` is high)    |
+| `WATCHDOG_METRIC_ALERT_COMPONENTS` | all        | Forward only these `component` labels, comma separated                                     |
 
 ## Only for code that is not started
 

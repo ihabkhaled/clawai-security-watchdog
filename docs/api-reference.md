@@ -99,8 +99,15 @@ total, page, pageSize, totalPages, facets }`. Facets are `[{ value, count }]`, t
                      matches: [{ category, part, pattern }] },
   guidance: null | { title, meaning, falsePositives, check, escalate },
   context: { windowHours: 24, relatedAlerts, relatedEvents, bans: [{ at, jail }],
-             signedInAt, adminAccessAt } }
+             signedInAt, adminAccessAt },
+  query: null | { database, statement, matchedPatterns },
+  timeline: [{ at, domain, severity, summary, line }],
+  logEvidence: { state, reason, collectedAt, truncated, rows } }
 ```
+
+`query` is filled for a database alert. `timeline` is up to 50 events from the same source in the window, newest first.
+`logEvidence` holds the rows saved by [log evidence](configuration.md#log-evidence); `state` is `not-taken` when there are none.
+The dashboard does not draw these three yet.
 
 `signedInAt` and `adminAccessAt` are remembered in memory, so only since the last restart.
 
@@ -194,7 +201,11 @@ Location comes only from an [offline database file](address-database.md).
 | `GET response`                     |               | Whether auto-block is on, counts, limits and the state of the host helper |
 | `GET response/blocks`              |               | `{ active, history }`                                                     |
 | `POST response/settings`           | `{ enabled }` | Turns auto-block on or off                                                |
-| `POST response/blocks/:id/unblock` |               | Lifts one block                                                           |
+| `POST response/blocks/:id/unblock` |               | Lifts one block (see below)                                               |
+
+When [account blocking](configuration.md#account-blocking) is connected, unblock first asks your application to free the
+accounts and devices, for every block of that address that still holds them. A failed call changes nothing. An ended block can
+still be unblocked while it holds accounts (7 days).
 
 ## Sensitive name flagging
 

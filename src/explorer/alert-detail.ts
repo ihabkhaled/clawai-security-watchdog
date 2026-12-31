@@ -1,11 +1,24 @@
 import { getDetectorGuidance } from '../catalog/detector-catalog';
 import type { DetectorGuidance } from '../catalog/detector-catalog.types';
 import { redactValue } from './export-redact';
-import type { AlertSearchItem } from './explorer.types';
+import type { AlertSearchItem, ExplorerEventItem } from './explorer.types';
 
 export const ALERT_CONTEXT_WINDOW_HOURS = 24;
 export const ALERT_CONTEXT_COUNT_CAP = 1_000;
 export const ALERT_CONTEXT_BAN_CAP = 5;
+// invariant(security): bounds what one alert detail request reads and returns.
+/** The newest events from the alert's source that the timeline shows. */
+export const ALERT_TIMELINE_CAP = 50;
+
+/** One event the watchdog saw from the alert's source, redacted on the way out. */
+export interface AlertTimelineEntry {
+  at: string;
+  domain: string;
+  severity: string;
+  summary: string;
+  /** The request line or caught query behind it; null when the event carried neither. */
+  line: string | null;
+}
 
 export interface AlertEvidenceView {
   method: string | null;
@@ -26,6 +39,13 @@ export interface AlertEvidenceView {
   probeFamily?: { id: string; name: string; cves: string[] };
 }
 
+/** The statement a database watcher caught, as stored: already redacted on the way out. */
+export interface AlertQueryView {
+  database: string | null;
+  statement: string;
+  matchedPatterns: string[];
+}
+
 export interface AlertContext {
   windowHours: number;
   /** Other alerts from the same source in the window (counted up to a cap). */
@@ -41,8 +61,12 @@ export interface AlertDetail {
   alert: AlertSearchItem;
   /** null when the alert's last event is gone (retention) or never carried request evidence. */
   evidence: AlertEvidenceView | null;
+  /** The query a database alert caught; null for every other kind of alert. */
+  query: AlertQueryView | null;
   guidance: DetectorGuidance | null;
   context: AlertContext;
+  /** Events from the alert's source in the window, newest first, capped. */
+  timeline: AlertTimelineEntry[];
 }
 
 export interface AlertDetailReaderPort {
@@ -112,6 +136,38 @@ export function toEvidenceView(rawEvidence: unknown): AlertEvidenceView | null {
   return empty ? null : view;
 }
 
+function readMatchedPatterns(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((entry): entry is string => typeof entry === 'string');
+}
+
+/** A database alert stores its catching query at the top of `rawEvidence`, redacted like everything else. */
+export function toQueryView(rawEvidence: unknown): AlertQueryView | null {
+  const raw = asRecord(redactValue(rawEvidence));
+  const statement = text(raw['normalizedQuery']);
+  return statement === null
+    ? null
+    : {
+        database: text(raw['database']),
+        statement,
+        matchedPatterns: readMatchedPatterns(raw['matchedPatterns']),
+      };
+}
+
+/** One event of the source's timeline as the admin sees it: redacted again on the way out. */
+export function toTimelineEntry(event: ExplorerEventItem): AlertTimelineEntry {
+  const redacted = asRecord(redactValue(event));
+  const raw = asRecord(redacted['evidence']);
+  const evidence = asRecord(raw['evidence']);
+  return {
+    at: text(redacted['detectedAt']) ?? '',
+    domain: text(redacted['domain']) ?? '',
+    severity: text(redacted['severity']) ?? '',
+    summary: text(redacted['summary']) ?? '',
+    line: text(evidence['line']) ?? text(raw['normalizedQuery']),
+  };
+}
+
 export function readPriorSuccess(
   rawEvidence: unknown,
 ): Pick<AlertContext, 'signedInAt' | 'adminAccessAt'> {
@@ -123,15 +179,18 @@ export function assembleAlertDetail(
   alert: AlertSearchItem,
   rawEvidence: unknown,
   counts: Pick<AlertContext, 'relatedAlerts' | 'relatedEvents' | 'bans'>,
+  timeline: AlertTimelineEntry[] = [],
 ): AlertDetail {
   return {
     alert: redactValue(alert) as AlertSearchItem,
     evidence: toEvidenceView(rawEvidence),
+    query: toQueryView(rawEvidence),
     guidance: getDetectorGuidance(alert.kind),
     context: {
       windowHours: ALERT_CONTEXT_WINDOW_HOURS,
       ...counts,
       ...readPriorSuccess(rawEvidence),
     },
+    timeline,
   };
 }

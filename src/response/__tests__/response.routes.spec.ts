@@ -30,6 +30,7 @@ describe('auto-block routes', () => {
   let clock: number;
   let revoked: boolean;
   let runtime: ResponseRuntime;
+  let authDown: boolean;
 
   const call = async (
     method: string,
@@ -49,6 +50,7 @@ describe('auto-block routes', () => {
     process.env['WATCHDOG_AUTH_MODE'] = 'jwt';
     process.env['WATCHDOG_JWT_SECRET'] = TEST_JWT_SECRET;
     revoked = false;
+    authDown = false;
     clock = Date.now() - 10_000;
     store = new FakeBlockStore();
     settings = new FakeSettingsStore();
@@ -61,6 +63,14 @@ describe('auto-block routes', () => {
       crawlerRanges: async () => [],
       ownAddresses: async () => new Set(),
       publish: async () => {},
+      blockAccounts: async () => ({
+        blockedUserIds: ['u1'],
+        accountIds: ['u1'],
+        markedDevices: 1,
+      }),
+      unblockAccounts: async () => {
+        if (authDown) throw new Error('application down');
+      },
       now: () => clock,
     });
     service.observe(webEvent());
@@ -144,6 +154,30 @@ describe('auto-block routes', () => {
     expect((await call('POST', `response/blocks/${String(block?.['id'])}/unblock`)).status).toBe(
       404,
     );
+  });
+
+  it('tells the page a block can be undone and until when its accounts stay blocked', async () => {
+    const listed = await call('GET', 'response/blocks');
+    const [block] = listed.body['active'] as Record<string, string>[];
+    expect(block).toMatchObject({ canUnblock: true });
+    const days =
+      Date.parse(block?.['accountsBlockedUntil'] ?? '') - Date.parse(block?.['createdAt'] ?? '');
+    expect(days).toBe(7 * 24 * 3_600_000);
+    // Account ids are for the undo, not for the page.
+    expect(JSON.stringify(listed.body)).not.toContain('u1');
+    await call('POST', `response/blocks/${String(block?.['id'])}/unblock`);
+    const after = await call('GET', 'response/blocks');
+    expect((after.body['history'] as unknown[])[0]).toMatchObject({
+      canUnblock: false,
+      accountsBlockedUntil: null,
+    });
+  });
+
+  it('answers 503 and keeps the block when the accounts cannot be freed', async () => {
+    authDown = true;
+    const id = store.active()[0]?.id ?? '';
+    expect((await call('POST', `response/blocks/${id}/unblock`)).status).toBe(503);
+    expect(store.active()).toHaveLength(1);
   });
 
   it('blocks by hand, and says why when it will not', async () => {

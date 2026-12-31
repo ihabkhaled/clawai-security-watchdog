@@ -87,6 +87,8 @@ jobs:
         run: python3 -I -m unittest discover -s deploy/host-collector -v
       - name: Auto-block helper tests
         run: python3 -I -m unittest discover -s deploy/auto-block -v
+      - name: Own-work pass tool tests
+        run: node --test tools/own-pass/__tests__/*.test.mjs
       - name: Attack replay tests
         run: node --test tools/attack-replay.test.mjs
       - name: Shell scripts
