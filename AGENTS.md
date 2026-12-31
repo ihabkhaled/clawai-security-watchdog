@@ -49,11 +49,13 @@ out, and the reply says so.
 | `src/alerting/`        | Alerts, email, the admin HTTP routes                 |
 | `src/catalog/`         | Guidance per detector kind; generates a doc          |
 | `src/response/`        | Auto-block. Off by default; AI output never blocks   |
+| `src/own-pass/`        | Signed pass that names our own work; never hides     |
 | `src/ai-alerts/`       | AI advice on alerts. Off by default, advice only     |
 | `src/signals/`         | Decoys, leaked keys, traffic, sign-ins, outbound     |
 | `src/self-protection/` | Health checks, hash chain, admin API limit           |
 | `src/operations/`      | On call, posture, outside check, CVE watch, releases |
 | `tools/`               | Attack replay against a local stack                  |
+| `tools/own-pass/`      | Keys, signing, hand blocking. Never read a key file  |
 | `dashboard/`           | Web UI, its own package                              |
 | `deploy/`              | Host collector, nginx snippets, fail2ban, DB users   |
 | `docs/`                | Documentation, with the decision log                 |

@@ -5,6 +5,10 @@ decision that must always hold is also a rule in [AGENTS.md](../../AGENTS.md).
 
 | Date       | Decision                                                                                    | Why                                                                                         |
 | ---------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| 2026-12-30 | Our own work is named by a short-lived signed pass: it labels an alert, it never hides it   | Deploys and backups raised alarms, and a quiet switch would also hide an attacker           |
+| 2026-12-30 | The list of trusted keys ships empty, and every entry ends within 180 days                  | A public repository must not trust anybody's key, and a key must not be trusted for ever    |
+| 2026-12-30 | An admin may block one address by hand, under every never-block rule and cap                | Waiting for the detectors is too slow, and a hand block must not lock out an admin          |
+| 2026-12-30 | An IPv4-mapped IPv6 source is read as the IPv4 it carries                                   | `::ffff:a.b.c.d` slipped past the never-block and admin rules                               |
 | 2026-12-25 | Dependabot does not offer a major of TypeScript for the service, or of the MongoDB image    | The first fails to install next to typescript-eslint; the second is a data upgrade by hand  |
 | 2026-12-25 | Nobody waits idle for a release: one agent follows it, the others keep working              | Finished work piled up uncommitted while everybody waited for one deployment                |
 | 2026-12-24 | The Node version is edited in `.nvmrc` only; images get it as a build argument              | Floating `node:` tags and a floor repeated in a Dockerfile let builds drift unseen          |

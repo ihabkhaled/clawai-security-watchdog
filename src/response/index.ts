@@ -1,4 +1,5 @@
 import { createReloadingFile } from '../ip-intel/reloading-file';
+import { createOwnWorkLabeller } from '../own-pass/own-work-labeller';
 import { onWatchdogEvent } from '../shared/event-bus';
 import { logger } from '../shared/logger';
 import { loadHostCollectorDir } from '../watchers/host/config';
@@ -66,6 +67,7 @@ export function createResponseRuntime(config: ResponseConfig): ResponseRuntime {
     ownAddresses: async () =>
       new Set([...(await ownFromContainer()), ...(await blockerStatus()).ownAddresses]),
     publish: (active, now) => writeBlockRequests(config.outboxDir, active, now),
+    labelOwnWork: createOwnWorkLabeller(),
   });
   return {
     service,

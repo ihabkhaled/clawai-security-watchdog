@@ -54,6 +54,7 @@ function AlertRow({
         <SeverityBadge severity={alert.severity} />
         {alert.verdict ? <VerdictBadge verdict={alert.verdict} /> : null}
         <OutcomeBadge outcome={alert.outcome} />
+        {alert.ownWorkActor ? <Badge>Our work: {alert.ownWorkActor}</Badge> : null}
         {alert.acknowledged ? <Badge>Acknowledged</Badge> : null}
         {alert.status === 'stored' || alert.status === 'email-failed' ? (
           <Badge tone={alert.status === 'email-failed' ? 'danger' : 'muted'}>

@@ -44,6 +44,8 @@ export interface Alert {
   outcome?: string;
   outcomeCounts?: Record<string, number>;
   campaign?: Campaign;
+  /** Set when a signed own-work pass explains this alert. It labels; it never hides. */
+  ownWorkActor?: string;
 }
 
 export interface Evidence {

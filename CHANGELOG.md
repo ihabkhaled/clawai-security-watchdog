@@ -7,6 +7,16 @@ releases. Until 1.0, anything may change between versions.
 
 First standalone version. The code moved here from the private repository where it was built.
 
+### Own work and hand blocks
+
+- A signed, short-lived pass names your own deploys, backups and server work on the alerts they raise, and the automatic
+  blocker leaves that work alone. Nothing is hidden. No key is trusted until you add one.
+  [Runbook](docs/runbooks/own-work-pass.md).
+- `tools/own-pass/`: make a key, sign and send a pass, a server-side signer for deploy and backup scripts, and a command
+  to block or unblock one address.
+- New route `POST response/blocks`: block one address for 24 hours, under every never-block rule.
+- Security fix: an IPv4-mapped source (`::ffff:a.b.c.d`) is now covered by the never-block and admin rules.
+
 ### Dependencies
 
 - Updated in one batch: eslint 10.17, `@eslint/js` 10, typescript-eslint 8.77, eslint-plugin-unicorn 81, eslint-plugin-import-x,

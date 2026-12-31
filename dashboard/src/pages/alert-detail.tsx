@@ -287,6 +287,7 @@ export function AlertDetailPage({ id }: { id: string }) {
               <SeverityBadge severity={data.alert.severity} />
               {data.alert.verdict ? <VerdictBadge verdict={data.alert.verdict} /> : null}
               <OutcomeBadge outcome={data.alert.outcome} />
+              {data.alert.ownWorkActor ? <Badge>Our work: {data.alert.ownWorkActor}</Badge> : null}
               {data.alert.acknowledged ? <Badge>Acknowledged</Badge> : null}
             </div>
             <h2 className="break" dir="auto">

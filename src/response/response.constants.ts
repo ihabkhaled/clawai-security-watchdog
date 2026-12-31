@@ -33,6 +33,12 @@ export const RESPONSE_SETTINGS_ID = 'auto-block';
 export const BLOCK_LIST_MAX = 200;
 export const MAX_REASON_LENGTH = 400;
 
+/** The kind stored on a block an admin asked for by hand. */
+export const MANUAL_BLOCK_KIND = 'manual-block';
+// invariant(security): a hand block must say why, briefly; the same bounds the route documents.
+export const MIN_MANUAL_REASON_LENGTH = 3;
+export const MAX_MANUAL_REASON_LENGTH = 200; // invariant(security): the same bound the route documents
+
 /** The one directory the container may write for the host helper (`WATCHDOG_BLOCK_OUTBOX_DIR`). */
 export const BLOCK_OUTBOX_DIR_DEFAULT = '/block-outbox';
 export const BLOCK_REQUEST_FILE = 'requests.json';
@@ -61,3 +67,6 @@ export const DECISIVE_KINDS: readonly string[] = ['attack-served', 'success-afte
 /** A confirmed finding of these needs several distinct hostile requests behind it. */
 export const CORROBORATED_KINDS: readonly string[] = ['attack-signature', 'probe-succeeded'];
 export const CREDENTIAL_KIND = 'credential-attack-succeeded';
+
+// invariant(security): findings held per waiting address for the own-work check; more are never ours.
+export const MAX_EVENTS_KEPT_PER_CANDIDATE = 200;

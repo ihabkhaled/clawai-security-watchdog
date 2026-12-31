@@ -23,6 +23,7 @@ import {
 import type { AlertDetailReaderPort } from '../../explorer/alert-detail';
 import { routeRowLevelFlagging } from '../../admin-settings/http/row-level-flagging.routes';
 import { routeAiAlerts } from '../../ai-alerts/ai-alerts.routes';
+import { handleAcceptOwnPass } from './own-pass.routes';
 import { routeDashboard } from '../../dashboard/dashboard.routes';
 import { routeResponse } from '../../response/response.routes';
 import { routeIpIntel } from '../../ip-intel/ip-intel.routes';
@@ -80,7 +81,13 @@ async function routeFeatureModules(
   request: IncomingMessage,
   url: URL,
 ): Promise<RouteResult | null> {
+  const authorizationHeader = request.headers.authorization;
+  const ownPass =
+    request.method === 'POST' && url.pathname === '/api/admin/watchdog/own-pass'
+      ? await handleAcceptOwnPass(authorizationHeader, request)
+      : null;
   return (
+    ownPass ??
     (await routeTriage(request, url)) ??
     (await routeDashboard(request, url)) ??
     (await routeSignals(request, url)) ??

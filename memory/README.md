@@ -14,3 +14,9 @@ What went wrong or surprised us, newest first, so nobody learns it twice. One en
 - **What happened:** a container that was listed as known, but had never been started, was reported as missing.
 - **Cause:** "known" was treated as "was running".
 - **Do:** raise a "gone" alarm only for something that was seen present first. Test the never-seen case.
+
+## 2026-12-30: an address written two ways
+
+- **What happened:** the never-block and admin rules compared text, so `::ffff:a.b.c.d` was a different address from `a.b.c.d`.
+- **Cause:** one host has more than one spelling.
+- **Do:** compare addresses in one canonical form, and test the mapped spelling wherever an address is allowed or refused.

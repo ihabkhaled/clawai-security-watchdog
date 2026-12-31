@@ -64,6 +64,17 @@ All paths below are under `/api/admin/watchdog/`.
 | `GET actions/search`     | The same with search and filters                     |
 | `GET export`             | A dataset or a report as a file                      |
 
+### Own work and hand blocks
+
+| Method and path                    | Purpose                                                                       |
+| ---------------------------------- | ----------------------------------------------------------------------------- |
+| `POST own-pass`                    | Accept one signed pass (`{ "token" }`); `400 OWN_PASS_REJECTED` with a reason |
+| `POST response/blocks`             | Block one address for 24 hours (`{ "address", "reason" }`)                    |
+| `POST response/blocks/:id/unblock` | Lift a block                                                                  |
+
+A refused hand block names the never-block rule that stopped it. An alert explained by a pass carries `ownWorkActor`.
+See [the runbook](runbooks/own-work-pass.md).
+
 ### Parameters
 
 - **`events`**: `q`, `severity` (csv of low, medium, high, critical), `verdict` (csv), `outcome` (csv), `domain` (csv), `source`,
