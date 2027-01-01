@@ -7,6 +7,10 @@ releases. Until 1.0, anything may change between versions.
 
 First standalone version. The code moved here from the private repository where it was built.
 
+### Fixes
+
+- Syslog lines carry no year: a December line read in January is no longer dated a year ahead.
+
 ### Own work and hand blocks
 
 - A signed, short-lived pass names your own deploys, backups and server work on the alerts they raise, and the automatic
